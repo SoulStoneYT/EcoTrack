@@ -1,0 +1,139 @@
+@import "tailwindcss";
+
+:root {
+  /* Light Theme (Color collection) */
+  --bg-page: #F8FAFC;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F1F5F9;
+  --bg-brand: #0F172A;
+  --bg-brand-strong: #020617;
+  --bg-accent-tint: rgba(5, 150, 105, 0.08);
+
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --text-on-brand: #FFFFFF;
+  --text-link: #047857;
+
+  --border-default: #E2E8F0;
+  --border-strong: #CBD5E1;
+
+  --brand-primary: #0F172A;
+  --brand-accent: #059669;
+
+  --status-good-fg: #15803D;
+  --status-good-bg: rgba(34, 197, 94, 0.15);
+  --status-warning-fg: #A16207;
+  --status-warning-bg: rgba(234, 179, 8, 0.15);
+  --status-critical-fg: #B91C1C;
+  --status-critical-bg: rgba(239, 68, 68, 0.15);
+  --status-nodata-fg: #475569;
+  --status-nodata-bg: #F1F5F9;
+  --status-info-fg: #0369A1;
+  --status-info-bg: rgba(14, 165, 233, 0.15);
+
+  --map-water: #E0F2FE;
+  --map-land: #F1F5F9;
+  --chart-line: #0EA5E9;
+
+  /* Elevation shadows (#0F172A diffused) */
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.03);
+  --shadow-default: 0 2px 6px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.07);
+  --shadow-lg: 0 8px 32px rgba(15, 23, 42, 0.10);
+}
+
+[data-theme="dark"] {
+  /* Dark Theme (Color/Dark paired collection) */
+  --bg-page: #020617;
+  --bg-surface: #0F172A;
+  --bg-subtle: #1E293B;
+  --bg-brand: #0F172A;
+  --bg-brand-strong: #020617;
+  --bg-accent-tint: rgba(5, 150, 105, 0.15);
+
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --text-on-brand: #FFFFFF;
+  --text-link: #34D399;
+
+  --border-default: #1E293B;
+  --border-strong: #334155;
+
+  --brand-primary: #F8FAFC;
+  --brand-accent: #10B981;
+
+  --status-good-fg: #4ADE80;
+  --status-good-bg: rgba(34, 197, 94, 0.15);
+  --status-warning-fg: #FACC15;
+  --status-warning-bg: rgba(234, 179, 8, 0.15);
+  --status-critical-fg: #F87171;
+  --status-critical-bg: rgba(239, 68, 68, 0.15);
+  --status-nodata-fg: #94A3B8;
+  --status-nodata-bg: #1E293B;
+  --status-info-fg: #38BDF8;
+  --status-info-bg: rgba(14, 165, 233, 0.15);
+
+  --map-water: #0C4A6E;
+  --map-land: #1E293B;
+}
+
+@theme inline {
+  --color-bg-page: var(--bg-page);
+  --color-bg-surface: var(--bg-surface);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-bg-brand: var(--bg-brand);
+  --color-bg-brand-strong: var(--bg-brand-strong);
+  --color-bg-accent-tint: var(--bg-accent-tint);
+
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-on-brand: var(--text-on-brand);
+  --color-text-link: var(--text-link);
+
+  --color-border-default: var(--border-default);
+  --color-border-strong: var(--border-strong);
+
+  --color-brand-primary: var(--brand-primary);
+  --color-brand-accent: var(--brand-accent);
+
+  --color-status-good-fg: var(--status-good-fg);
+  --color-status-good-bg: var(--status-good-bg);
+  --color-status-warning-fg: var(--status-warning-fg);
+  --color-status-warning-bg: var(--status-warning-bg);
+  --color-status-critical-fg: var(--status-critical-fg);
+  --color-status-critical-bg: var(--status-critical-bg);
+  --color-status-nodata-fg: var(--status-nodata-fg);
+  --color-status-nodata-bg: var(--status-nodata-bg);
+  --color-status-info-fg: var(--status-info-fg);
+  --color-status-info-bg: var(--status-info-bg);
+
+  --color-map-water: var(--map-water);
+  --color-map-land: var(--map-land);
+  --color-chart-line: var(--chart-line);
+
+  --font-display: var(--font-display), "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: var(--font-sans), "DM Sans", system-ui, sans-serif;
+  --font-mono: var(--font-mono), "Fira Code", monospace;
+
+  --shadow-sm: var(--shadow-sm);
+  --shadow-default: var(--shadow-default);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+}
+
+/* Accessible focus-visible defaults */
+:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
