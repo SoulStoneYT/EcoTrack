@@ -10,6 +10,32 @@ const CDSE_STATS_URL =
   "https://sh.dataspace.copernicus.eu/api/v1/statistics";
 
 type LayerKey = "ndwi" | "ndti" | "ndci" | "true_color";
+export type SatelliteZoomPreset = "auto" | "tight" | "normal" | "wide" | "basin";
+
+/** Half-height in degrees latitude (width scales automatically by 1.6 / cos(lat) to match 640x400 PNG with zero stretching). */
+const ZOOM_DLAT: Record<Exclude<SatelliteZoomPreset, "auto">, number> = {
+  tight: 0.008,  // ~2.9 × 1.8 km  (compact urban lakes: Masunda, Upvan, Kala Talao)
+  normal: 0.016, // ~5.7 × 3.6 km  (medium lakes: Powai, Vihar, Tulsi)
+  wide: 0.036,   // ~12.8 × 8.0 km (large dams/reservoirs: Barvi, Modak Sagar, Pimpalgaon Joge)
+  basin: 0.062,  // ~22.1 × 13.8 km (huge dams/lagoons: Bhatsa, Tansa, Chilika)
+};
+
+function resolveZoomPreset(
+  requested: SatelliteZoomPreset,
+  wb: { type?: string; name?: string }
+): Exclude<SatelliteZoomPreset, "auto"> {
+  if (requested !== "auto") return requested;
+  const n = (wb.name ?? "").toLowerCase();
+  const isHuge = /bhatsa|tansa|chilika|dal|vaitarna|khadakwasla/.test(n);
+  if (isHuge) return "basin";
+  if (wb.type === "Reservoir" || wb.type === "River" || /dam|sagar|reservoir/.test(n)) {
+    return "wide";
+  }
+  if (/masunda|talao|upvan|kala|pond|ulsoor/.test(n)) {
+    return "tight";
+  }
+  return "normal";
+}
 
 const EVALSCRIPTS: Record<LayerKey, string> = {
   ndwi: `//VERSION=3
@@ -72,14 +98,19 @@ function evaluatePixel(s) {
   };
 }`;
 
-function getBboxAndAreaHa(lat: number, lng: number, type?: string): {
+function getBboxAndAreaHa(
+  lat: number,
+  lng: number,
+  zoom: Exclude<SatelliteZoomPreset, "auto">
+): {
   bbox: [number, number, number, number];
   areaHa: number;
 } {
-  // Use a tighter frame for urban lakes so neighboring lakes (Powai/Vihar/Tulsi) don't overlap heavily
-  const isLarge = type === "Reservoir" || type === "River";
-  const dLng = isLarge ? 0.025 : 0.014;
-  const dLat = isLarge ? 0.02 : 0.011;
+  // Exact 1.6:1 ground aspect ratio matching 640x400 output PNG (no distortion)
+  const dLat = ZOOM_DLAT[zoom];
+  const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+  const dLng = (dLat * 1.6) / cosLat;
+
   const bbox: [number, number, number, number] = [
     lng - dLng,
     lat - dLat,
@@ -87,7 +118,7 @@ function getBboxAndAreaHa(lat: number, lng: number, type?: string): {
     lat + dLat,
   ];
   const latKm = dLat * 2 * 111.32;
-  const lngKm = dLng * 2 * 111.32 * Math.cos((lat * Math.PI) / 180);
+  const lngKm = dLng * 2 * 111.32 * cosLat;
   const areaHa = latKm * lngKm * 100;
   return { bbox, areaHa };
 }
@@ -153,7 +184,7 @@ async function findLatestScene(
   const features = data.features ?? [];
   if (features.length === 0) return null;
 
-  // Prefer scenes with < 20% cloud cover; pick the lowest-cloud recent pass
+  // Prefer scenes with < 20% cloud cover; pick the newest clear pass
   const sorted = [...features].sort((a, b) => {
     const ca = a.properties["eo:cloud_cover"] ?? 100;
     const cb = b.properties["eo:cloud_cover"] ?? 100;
@@ -161,7 +192,6 @@ async function findLatestScene(
     const bClear = cb < 20 ? 0 : 1;
     if (aClear !== bClear) return aClear - bClear;
     if (aClear === 0) {
-      // Among clear scenes, pick the newest date
       return b.properties.datetime.localeCompare(a.properties.datetime);
     }
     return ca - cb;
@@ -181,7 +211,8 @@ async function computeSceneStats(
   token: string,
   bbox: [number, number, number, number],
   bboxAreaHa: number,
-  acquiredDate: string
+  acquiredDate: string,
+  resolutionM: number
 ): Promise<{
   waterExtentHa: number;
   ndwiMean: number | null;
@@ -214,8 +245,8 @@ async function computeSceneStats(
           },
           aggregationInterval: { of: "P1D" },
           evalscript: STATS_EVALSCRIPT,
-          resx: 20,
-          resy: 20,
+          resx: resolutionM,
+          resy: resolutionM,
         },
       }),
     });
@@ -289,8 +320,8 @@ async function renderLayerPng(
         ],
       },
       output: {
-        width: 512,
-        height: 320,
+        width: 640,
+        height: 400,
         responses: [{ identifier: "default", format: { type: "image/png" } }],
       },
       evalscript: EVALSCRIPTS[layer],
@@ -304,7 +335,10 @@ async function renderLayerPng(
   return Buffer.from(await res.arrayBuffer());
 }
 
-export async function syncSentinel2Scenes(actorLabel = "cron") {
+export async function syncSentinel2Scenes(
+  actorLabel = "cron",
+  options?: { waterBodyId?: string; zoom?: SatelliteZoomPreset }
+) {
   const clientId = process.env.CDSE_CLIENT_ID;
   const clientSecret = process.env.CDSE_CLIENT_SECRET;
 
@@ -320,19 +354,36 @@ export async function syncSentinel2Scenes(actorLabel = "cron") {
   const token = await fetchCdseToken(clientId, clientSecret);
   const supabase = createAdminClient();
 
-  const { data: waterBodies, error } = await supabase
+  let query = supabase
     .from("water_bodies")
     .select("id, name, type, lat, lng");
+  if (options?.waterBodyId) {
+    query = query.eq("id", options.waterBodyId);
+  }
+  const { data: waterBodies, error } = await query;
 
-  if (error || !waterBodies) {
-    return { ok: false as const, status: 500, error: error?.message ?? "No water bodies found." };
+  if (error || !waterBodies || waterBodies.length === 0) {
+    return {
+      ok: false as const,
+      status: error ? 500 : 404,
+      error: error?.message ?? "No matching water bodies found.",
+    };
   }
 
-  const synced: { waterBodyId: string; sceneId: string; date: string; waterExtentHa: number }[] = [];
+  const requestedZoom: SatelliteZoomPreset = options?.zoom ?? "auto";
+  const synced: {
+    waterBodyId: string;
+    sceneId: string;
+    date: string;
+    zoom: string;
+    waterExtentHa: number;
+  }[] = [];
   const skipped: { waterBodyId: string; reason: string }[] = [];
 
   for (const wb of waterBodies) {
-    const { bbox, areaHa } = getBboxAndAreaHa(wb.lat, wb.lng, wb.type);
+    const resolvedZoom = resolveZoomPreset(requestedZoom, wb);
+    const { bbox, areaHa } = getBboxAndAreaHa(wb.lat, wb.lng, resolvedZoom);
+    const statsResM = resolvedZoom === "basin" ? 60 : resolvedZoom === "wide" ? 40 : 20;
 
     const scene = await findLatestScene(token, bbox);
     if (!scene) {
@@ -341,7 +392,7 @@ export async function syncSentinel2Scenes(actorLabel = "cron") {
     }
 
     const [stats, ...pngs] = await Promise.all([
-      computeSceneStats(token, bbox, areaHa, scene.acquiredDate),
+      computeSceneStats(token, bbox, areaHa, scene.acquiredDate, statsResM),
       renderLayerPng(token, bbox, scene.acquiredDate, "ndwi"),
       renderLayerPng(token, bbox, scene.acquiredDate, "ndti"),
       renderLayerPng(token, bbox, scene.acquiredDate, "ndci"),
@@ -356,6 +407,7 @@ export async function syncSentinel2Scenes(actorLabel = "cron") {
       true_color: "",
     };
 
+    const cacheBust = Date.now();
     for (let i = 0; i < layerKeys.length; i++) {
       const layer = layerKeys[i];
       const storagePath = `${wb.id}/${scene.acquiredDate}/${layer}.png`;
@@ -365,7 +417,7 @@ export async function syncSentinel2Scenes(actorLabel = "cron") {
         .upload(storagePath, pngs[i], {
           contentType: "image/png",
           upsert: true,
-          cacheControl: "86400",
+          cacheControl: "3600",
         });
 
       if (uploadErr) {
@@ -375,7 +427,7 @@ export async function syncSentinel2Scenes(actorLabel = "cron") {
       const { data: pub } = supabase.storage
         .from("satellite-overlays")
         .getPublicUrl(storagePath);
-      layerUrls[layer] = pub.publicUrl;
+      layerUrls[layer] = `${pub.publicUrl}?v=${cacheBust}`;
     }
 
     await supabase.from("satellite_observations").upsert(
@@ -400,12 +452,13 @@ export async function syncSentinel2Scenes(actorLabel = "cron") {
       waterBodyId: wb.id,
       sceneId: scene.id,
       date: scene.acquiredDate,
+      zoom: resolvedZoom,
       waterExtentHa: stats.waterExtentHa,
     });
   }
 
   await supabase.from("audit_events").insert({
-    event: `Sentinel-2 sync completed (${synced.length} synced)`,
+    event: `Sentinel-2 sync completed (${synced.length} synced${options?.waterBodyId ? `, ${options.waterBodyId} [${requestedZoom}]` : ""})`,
     target: "satellite-overlays",
     actor: actorLabel,
     severity: synced.length > 0 ? "good" : "info",

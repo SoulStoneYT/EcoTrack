@@ -1,7 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { RefreshCw } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  RefreshCw,
+  Search,
+  X,
+} from "lucide-react";
 import {
   AppShell,
   Button,
@@ -17,6 +24,16 @@ type SatLayer =
   | "NDTI (Turbidity)"
   | "NDCI (Chlorophyll)"
   | "True Color";
+
+type SourceFilter = "all" | "iot" | "sat";
+type ZoomPreset = "tight" | "normal" | "wide" | "basin";
+
+const ZOOM_OPTIONS: { key: ZoomPreset; label: string; hint: string }[] = [
+  { key: "tight", label: "Tight", hint: "~3 km" },
+  { key: "normal", label: "Normal", hint: "~6 km" },
+  { key: "wide", label: "Wide", hint: "~13 km" },
+  { key: "basin", label: "Basin", hint: "~22 km" },
+];
 
 const LAYER_LEGENDS: Record<
   SatLayer,
@@ -52,14 +69,28 @@ const LAYER_LEGENDS: Record<
   },
 };
 
+function getMetricValue(
+  obs: SatellitePassSummary["observations"][number],
+  layer: SatLayer
+): number | null {
+  if (layer === "NDWI") return obs.ndwiMean;
+  if (layer === "NDTI (Turbidity)") return obs.ndtiMean;
+  if (layer === "NDCI (Chlorophyll)") return obs.ndciMean;
+  return null;
+}
+
 export default function SatellitePage() {
   const { role } = useUserRole();
   const [layer, setLayer] = React.useState<SatLayer>("NDCI (Chlorophyll)");
   const [passes, setPasses] = React.useState<SatellitePassSummary[]>([]);
   const [passDateIso, setPassDateIso] = React.useState<string>("");
   const [selectedWbId, setSelectedWbId] = React.useState<string>("");
+  const [search, setSearch] = React.useState("");
+  const [sourceFilter, setSourceFilter] = React.useState<SourceFilter>("all");
   const [loading, setLoading] = React.useState(true);
   const [syncing, setSyncing] = React.useState(false);
+  const [resyncingOne, setResyncingOne] = React.useState(false);
+  const [zoomPreset, setZoomPreset] = React.useState<ZoomPreset>("wide");
   const [syncMsg, setSyncMsg] = React.useState<string | null>(null);
 
   const loadPasses = React.useCallback(async () => {
@@ -87,9 +118,45 @@ export default function SatellitePage() {
 
   const activePass =
     passes.find((p) => p.dateIso === passDateIso) ?? passes[0];
+
+  const allObservations = React.useMemo(
+    () => activePass?.observations ?? [],
+    [activePass]
+  );
+
+  const filteredObservations = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allObservations.filter((obs) => {
+      if (sourceFilter === "iot" && obs.sourceType === "Satellite only") {
+        return false;
+      }
+      if (sourceFilter === "sat" && obs.sourceType !== "Satellite only") {
+        return false;
+      }
+      if (q && !obs.waterBodyName.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [allObservations, search, sourceFilter]);
+
   const activeObs =
-    activePass?.observations.find((o) => o.waterBodyId === selectedWbId) ??
-    activePass?.observations[0];
+    allObservations.find((o) => o.waterBodyId === selectedWbId) ??
+    filteredObservations[0] ??
+    allObservations[0];
+
+  const navList =
+    filteredObservations.length > 0 ? filteredObservations : allObservations;
+  const activeIdx = activeObs
+    ? navList.findIndex((o) => o.waterBodyId === activeObs.waterBodyId)
+    : -1;
+
+  const stepLake = (delta: -1 | 1) => {
+    if (navList.length === 0) return;
+    const base = activeIdx >= 0 ? activeIdx : 0;
+    const nextIdx = (base + delta + navList.length) % navList.length;
+    setSelectedWbId(navList[nextIdx].waterBodyId);
+  };
 
   const activeImageUrl = activeObs
     ? layer === "NDWI"
@@ -101,20 +168,26 @@ export default function SatellitePage() {
           : activeObs.trueColorUrl
     : null;
 
+  const activeMetricVal = activeObs ? getMetricValue(activeObs, layer) : null;
+  const shortLayerLabel = layer.split(" ")[0];
   const legend = LAYER_LEGENDS[layer];
 
   const handleSync = async () => {
     setSyncing(true);
     setSyncMsg(null);
     try {
-      const res = await fetch("/api/cron/satellite-sync", { method: "POST" });
+      const res = await fetch("/api/cron/satellite-sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ zoom: "auto" }),
+      });
       const data = await res.json();
       if (!res.ok) {
         setSyncMsg(data.error ?? "Sync failed.");
         return;
       }
       setSyncMsg(
-        `Synced ${data.synced?.length ?? 0} Sentinel-2 scene(s)${
+        `Synced ${data.synced?.length ?? 0} Sentinel-2 scene(s) with auto lake/dam framing${
           data.skipped?.length ? `, skipped ${data.skipped.length}` : ""
         }.`
       );
@@ -126,9 +199,43 @@ export default function SatellitePage() {
     }
   };
 
+  const handleResyncSelected = async (targetZoom: ZoomPreset) => {
+    if (!activeObs) return;
+    setZoomPreset(targetZoom);
+    setResyncingOne(true);
+    setSyncMsg(null);
+    try {
+      const res = await fetch("/api/cron/satellite-sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          waterBodyId: activeObs.waterBodyId,
+          zoom: targetZoom,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSyncMsg(data.error ?? "Re-sync failed.");
+        return;
+      }
+      const item = data.synced?.[0];
+      setSyncMsg(
+        item
+          ? `Re-framed ${activeObs.waterBodyName} at ${targetZoom} zoom (extent: ${Math.round(item.waterExtentHa)} ha).`
+          : `No recent clear scene found for ${activeObs.waterBodyName}.`
+      );
+      await loadPasses();
+    } catch {
+      setSyncMsg("Network error re-syncing lake.");
+    } finally {
+      setResyncingOne(false);
+    }
+  };
+
   return (
     <AppShell>
       <div className="mx-auto max-w-[1280px] space-y-6 px-4 py-8 md:px-6 xl:px-20">
+        {/* Header & Layer Controls */}
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div>
             <h1 className="font-display text-3xl font-bold text-text-primary">
@@ -181,9 +288,11 @@ export default function SatellitePage() {
           </p>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="min-w-0 space-y-4 lg:col-span-2">
-            <div className="rounded-lg border border-border-default bg-map-land p-6 space-y-4">
+        {/* Main Split Layout: Sticky Viewer + Compact Scrollable List */}
+        <div className="grid gap-6 lg:grid-cols-[1fr_360px] lg:items-start">
+          {/* Left: Pinned Viewer + Legend */}
+          <div className="min-w-0 space-y-4 lg:sticky lg:top-24">
+            <div className="space-y-4 rounded-xl border border-border-default bg-map-land p-5 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <SourceTag>Sentinel-2 · {layer}</SourceTag>
@@ -193,28 +302,30 @@ export default function SatellitePage() {
                     </span>
                   )}
                 </div>
-                <span className="font-mono text-xs text-text-secondary">
-                  {activeObs
-                    ? `Pass: ${activeObs.acquiredLabel} · Cloud cover: ${activeObs.cloudCoverPct}%`
-                    : loading
-                      ? "Loading passes..."
-                      : "No passes synced yet"}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs text-text-secondary">
+                    {activeObs
+                      ? `${activeObs.acquiredLabel} · ${activeObs.cloudCoverPct}% cloud`
+                      : loading
+                        ? "Loading passes..."
+                        : "No passes synced yet"}
+                  </span>
+                </div>
               </div>
 
               {activeImageUrl ? (
                 <div className="overflow-hidden rounded-lg border border-border-default bg-bg-surface">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    key={`${activeObs?.waterBodyId}-${activeObs?.acquiredDate}-${layer}`}
+                    key={`${activeObs?.waterBodyId}-${activeObs?.acquiredDate}-${layer}-${activeImageUrl}`}
                     src={activeImageUrl}
                     alt={`${activeObs?.waterBodyName ?? "Water body"} ${layer} Sentinel-2 overlay`}
-                    className="h-[340px] w-full object-cover"
+                    className="aspect-[16/10] w-full bg-[#0F172A]/5 object-contain"
                   />
                 </div>
               ) : (
                 <div
-                  className={`flex h-[340px] items-center justify-center rounded-lg ${legend.tint} transition-colors`}
+                  className={`flex aspect-[16/10] w-full items-center justify-center rounded-lg ${legend.tint} transition-colors`}
                 >
                   <span className="rounded-lg bg-bg-surface/95 px-4 py-2 text-sm font-medium text-text-primary shadow-sm">
                     {activeObs
@@ -226,15 +337,102 @@ export default function SatellitePage() {
                 </div>
               )}
 
+              {/* Selected Lake Details + Prev/Next */}
               {activeObs && (
-                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-text-secondary">
-                  <span>
-                    Center: {activeObs.lat.toFixed(4)}, {activeObs.lng.toFixed(4)}
-                  </span>
-                  <span>Extent: {activeObs.waterExtentHa}</span>
+                <div className="space-y-3 border-t border-border-default/70 pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs text-text-secondary">
+                      <span>
+                        Center: {activeObs.lat.toFixed(4)}, {activeObs.lng.toFixed(4)}
+                      </span>
+                      <span>
+                        Extent:{" "}
+                        <strong className="text-text-primary">
+                          {activeObs.waterExtentHa}
+                        </strong>
+                      </span>
+                      {activeMetricVal !== null && (
+                        <span>
+                          {shortLayerLabel}:{" "}
+                          <strong className="text-text-link">
+                            {activeMetricVal.toFixed(3)}
+                          </strong>
+                        </span>
+                      )}
+                      {activeImageUrl && (
+                        <a
+                          href={activeImageUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-text-link hover:underline"
+                        >
+                          <span>Full image</span>
+                          <ExternalLink className="h-3 w-3" aria-hidden />
+                        </a>
+                      )}
+                    </div>
+
+                    {navList.length > 1 && (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => stepLake(-1)}
+                          aria-label="Previous water body"
+                          className="inline-flex h-8 items-center gap-1 rounded-md border border-border-default bg-bg-surface px-2.5 text-xs font-medium text-text-primary transition-colors hover:bg-bg-subtle cursor-pointer"
+                        >
+                          <ChevronLeft className="h-3.5 w-3.5" aria-hidden />
+                          <span>Prev</span>
+                        </button>
+                        <span className="min-w-[44px] text-center font-mono text-xs text-text-secondary">
+                          {activeIdx >= 0 ? activeIdx + 1 : 1}/{navList.length}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => stepLake(1)}
+                          aria-label="Next water body"
+                          className="inline-flex h-8 items-center gap-1 rounded-md border border-border-default bg-bg-surface px-2.5 text-xs font-medium text-text-primary transition-colors hover:bg-bg-subtle cursor-pointer"
+                        >
+                          <span>Next</span>
+                          <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {role === "Admin" && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="mr-1 text-xs font-medium text-text-secondary">
+                        Frame size:
+                      </span>
+                      {ZOOM_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          disabled={resyncingOne || syncing}
+                          onClick={() => void handleResyncSelected(opt.key)}
+                          className={[
+                            "rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-60",
+                            zoomPreset === opt.key
+                              ? "border-text-primary bg-text-primary text-bg-surface"
+                              : "border-border-default bg-bg-surface text-text-secondary hover:text-text-primary",
+                          ].join(" ")}
+                        >
+                          {opt.label}{" "}
+                          <span className="opacity-70">{opt.hint}</span>
+                        </button>
+                      ))}
+                      {resyncingOne && (
+                        <span className="ml-1 inline-flex items-center gap-1 text-[11px] text-text-link">
+                          <RefreshCw className="h-3 w-3 animate-spin" aria-hidden />
+                          Re-framing...
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 
+              {/* Pass Date Selector */}
               {passes.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <span className="mr-1 text-xs font-medium text-text-secondary">
@@ -258,7 +456,7 @@ export default function SatellitePage() {
               )}
             </div>
 
-            <div className="rounded-lg border border-border-default bg-bg-surface p-4 space-y-2">
+            <div className="space-y-2 rounded-lg border border-border-default bg-bg-surface p-4">
               <div className="text-xs font-medium text-text-primary">
                 {legend.label}
               </div>
@@ -273,72 +471,135 @@ export default function SatellitePage() {
             </div>
           </div>
 
-          <div className="min-w-0 space-y-3">
-            {(activePass?.observations ?? []).map((obs) => {
-              const isSelected = obs.waterBodyId === activeObs?.waterBodyId;
-              const metricVal =
-                layer === "NDWI"
-                  ? obs.ndwiMean
-                  : layer === "NDTI (Turbidity)"
-                    ? obs.ndtiMean
-                    : layer === "NDCI (Chlorophyll)"
-                      ? obs.ndciMean
-                      : null;
+          {/* Right: Compact Searchable, Scrollable Water Body List */}
+          <aside className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border-default bg-bg-surface lg:max-h-[600px]">
+            {/* Fixed Panel Header */}
+            <div className="shrink-0 space-y-3 border-b border-border-default p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-sm font-semibold text-text-primary">
+                  Water Bodies
+                </h2>
+                <span className="font-mono text-xs text-text-secondary">
+                  {filteredObservations.length} / {allObservations.length}
+                </span>
+              </div>
 
-              return (
-                <button
-                  key={`${obs.waterBodyId}-${obs.sceneId}-${obs.acquiredDate}`}
-                  type="button"
-                  onClick={() => setSelectedWbId(obs.waterBodyId)}
-                  aria-pressed={isSelected}
-                  className={[
-                    "w-full rounded-lg bg-bg-surface p-4 text-left space-y-2 transition-colors cursor-pointer",
-                    isSelected
-                      ? "border-2 border-text-primary"
-                      : "border border-border-default hover:border-border-strong",
-                  ].join(" ")}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-display text-base font-semibold text-text-primary">
-                        {obs.waterBodyName}
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-secondary"
+                  aria-hidden
+                />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search lakes..."
+                  aria-label="Search satellite water bodies"
+                  className="h-9 w-full rounded-lg border border-border-default bg-bg-page pl-8 pr-8 text-xs text-text-primary placeholder:text-text-secondary focus:outline-none focus:ring-2 focus:ring-text-primary"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    aria-label="Clear search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by source type">
+                {(
+                  [
+                    { key: "all", label: "All" },
+                    { key: "iot", label: "IoT + Sat" },
+                    { key: "sat", label: "Sat only" },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setSourceFilter(tab.key)}
+                    className={[
+                      "rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                      sourceFilter === tab.key
+                        ? "border-text-primary bg-text-primary text-bg-surface"
+                        : "border-border-default bg-bg-surface text-text-secondary hover:text-text-primary",
+                    ].join(" ")}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Scrollable Compact Rows */}
+            <div className="min-h-0 flex-1 divide-y divide-border-default overflow-y-auto">
+              {loading && allObservations.length === 0 ? (
+                <div className="p-4 text-xs text-text-secondary">
+                  Loading water bodies...
+                </div>
+              ) : filteredObservations.length === 0 ? (
+                <div className="p-4 text-xs text-text-secondary">
+                  No water bodies match your filter.
+                </div>
+              ) : (
+                filteredObservations.map((obs) => {
+                  const isSelected = obs.waterBodyId === activeObs?.waterBodyId;
+                  const metricVal = getMetricValue(obs, layer);
+                  return (
+                    <button
+                      key={`${obs.waterBodyId}-${obs.sceneId}-${obs.acquiredDate}`}
+                      type="button"
+                      onClick={() => setSelectedWbId(obs.waterBodyId)}
+                      aria-pressed={isSelected}
+                      className={[
+                        "w-full border-l-2 px-4 py-3 text-left transition-colors cursor-pointer",
+                        isSelected
+                          ? "border-l-text-primary bg-bg-subtle"
+                          : "border-l-transparent hover:bg-bg-page",
+                      ].join(" ")}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-sm font-semibold text-text-primary">
+                          {obs.waterBodyName}
+                        </span>
+                        {obs.wqi > 0 ? (
+                          <WQIBadge score={obs.wqi} />
+                        ) : (
+                          <span className="shrink-0 rounded-full bg-bg-page px-2 py-0.5 text-[10px] font-medium text-text-secondary border border-border-default">
+                            Sat only
+                          </span>
+                        )}
                       </div>
-                      <div className="font-mono text-[11px] text-text-secondary">
-                        {obs.lat.toFixed(4)}, {obs.lng.toFixed(4)} · {obs.acquiredLabel}
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-text-secondary">
+                        <span>{obs.waterExtentHa}</span>
+                        <span>·</span>
+                        <span>{obs.cloudCoverPct}% cloud</span>
+                        {metricVal !== null && (
+                          <>
+                            <span>·</span>
+                            <span className="text-text-link">
+                              {metricVal.toFixed(3)} {shortLayerLabel}
+                            </span>
+                          </>
+                        )}
+                        <span>·</span>
+                        <span>{obs.acquiredLabel.replace(/\s+\d{4}$/, "")}</span>
                       </div>
-                    </div>
-                    {obs.wqi > 0 ? (
-                      <WQIBadge score={obs.wqi} />
-                    ) : (
-                      <span className="shrink-0 rounded-full bg-bg-subtle px-2.5 py-0.5 text-[11px] font-medium text-text-secondary">
-                        Sat only
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex justify-between text-xs">
-                    <span className="text-text-secondary">Water extent</span>
-                    <span className="font-mono">{obs.waterExtentHa}</span>
-                  </div>
-                  <div className="flex justify-between text-xs">
-                    <span className="text-text-secondary">Cloud cover</span>
-                    <span className="font-mono">{obs.cloudCoverPct}%</span>
-                  </div>
-                  {metricVal !== null && (
-                    <div className="flex justify-between text-xs">
-                      <span className="text-text-secondary">{layer.split(" ")[0]} mean</span>
-                      <span className="font-mono text-text-link">
-                        {metricVal.toFixed(3)}
-                      </span>
-                    </div>
-                  )}
-                </button>
-              );
-            })}
-            <p className="rounded-lg bg-bg-subtle p-4 text-xs text-text-secondary">
-              Satellite indices are derived indicators, not direct measurements
-              of TDS or turbidity.
-            </p>
-          </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Fixed Footer Note */}
+            <div className="shrink-0 border-t border-border-default bg-bg-page px-4 py-2.5 text-[11px] text-text-secondary">
+              Satellite indices are derived optical indicators, not direct TDS
+              or turbidity readings.
+            </div>
+          </aside>
         </div>
       </div>
     </AppShell>
