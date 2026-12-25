@@ -1,10 +1,13 @@
 import { AppShell, DataTable, StatusBadge } from "@/frontend/components";
 import { AdminNav } from "@/frontend/components/layout/AdminNav";
-import { AUDIT_EVENTS, type AuditEvent } from "@/frontend/data/mock-ecotrack";
+import { listAuditEvents } from "@/backend/services/audit";
+import type { AuditEvent } from "@/frontend/data/mock-ecotrack";
 
 export const instant = false;
 
-export default function AdminAuditLogPage() {
+export default async function AdminAuditLogPage() {
+  const events = await listAuditEvents(100);
+
   return (
     <AppShell>
       <AdminNav />
@@ -21,7 +24,7 @@ export default function AdminAuditLogPage() {
 
         <DataTable<AuditEvent>
           caption="Admin audit log"
-          rows={AUDIT_EVENTS}
+          rows={events}
           rowKey={(e) => e.id}
           columns={[
             { key: "event", header: "Event", render: (e) => e.event },

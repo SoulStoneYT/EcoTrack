@@ -13,12 +13,47 @@ import {
   TooltipProvider,
   WaterMap,
 } from "@/frontend/components";
-import { ALERTS, REPORTS, WATER_BODIES } from "@/frontend/data/mock-ecotrack";
+import type {
+  AlertItem,
+  ReportSummary,
+  WaterBody,
+} from "@/frontend/data/mock-ecotrack";
 
 export default function HomePage() {
   const router = useRouter();
   const [query, setQuery] = React.useState("");
-  const [selectedLakeId, setSelectedLakeId] = React.useState("wb-powai");
+  const [waterBodies, setWaterBodies] = React.useState<WaterBody[]>([]);
+  const [alerts, setAlerts] = React.useState<AlertItem[]>([]);
+  const [reports, setReports] = React.useState<ReportSummary[]>([]);
+  const [nodeCount, setNodeCount] = React.useState<number | null>(null);
+  const [selectedLakeId, setSelectedLakeId] = React.useState<string>("wb-powai");
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    let active = true;
+    Promise.all([
+      fetch("/api/water-bodies").then((r) => (r.ok ? r.json() : { items: [] })),
+      fetch("/api/alerts?limit=2").then((r) => (r.ok ? r.json() : { alerts: [] })),
+      fetch("/api/reports").then((r) => (r.ok ? r.json() : { items: [] })),
+      fetch("/api/nodes").then((r) => (r.ok ? r.json() : { items: [] })),
+    ])
+      .then(([wbRes, alertRes, repRes, nodeRes]) => {
+        if (!active) return;
+        const wbs = (wbRes.items ?? []) as WaterBody[];
+        setWaterBodies(wbs);
+        if (wbs[0]) setSelectedLakeId(wbs[0].id);
+        setAlerts((alertRes.alerts ?? []) as AlertItem[]);
+        setReports((repRes.items ?? []) as ReportSummary[]);
+        setNodeCount(Array.isArray(nodeRes.items) ? nodeRes.items.length : 0);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,9 +75,9 @@ export default function HomePage() {
             </p>
             <form
               onSubmit={handleSearch}
-              className="flex flex-col gap-3 sm:flex-row sm:items-center"
+              className="flex flex-col gap-3 lg:flex-row lg:items-center"
             >
-              <div className="w-full sm:max-w-md">
+              <div className="w-full lg:max-w-md">
                 <SearchField
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
@@ -51,13 +86,13 @@ export default function HomePage() {
                   aria-label="Search a water body"
                 />
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap shrink-0 gap-2">
                 <Button type="submit" variant="primary">
                   Explore map
                 </Button>
                 <Link
                   href="/satellite"
-                  className="inline-flex h-[42px] items-center justify-center rounded-lg border border-text-primary px-[22px] text-sm font-medium text-text-primary hover:bg-text-primary/5 transition-colors"
+                  className="inline-flex h-[42px] shrink-0 items-center justify-center rounded-lg border border-text-primary px-[22px] text-sm font-medium text-text-primary hover:bg-text-primary/5 transition-colors"
                 >
                   View satellite data
                 </Link>
@@ -68,9 +103,9 @@ export default function HomePage() {
           {/* Platform Statistics */}
           <section aria-label="Platform statistics" className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4 md:gap-6">
             {[
-              { value: "12", label: "Water bodies" },
-              { value: "28", label: "Active sensor nodes" },
-              { value: "3", label: "Active alerts" },
+              { value: loading ? "—" : String(waterBodies.length), label: "Water bodies" },
+              { value: loading || nodeCount === null ? "—" : String(nodeCount), label: "Active sensor nodes" },
+              { value: loading ? "—" : String(alerts.length), label: "Active alerts" },
             ].map((stat) => (
               <div
                 key={stat.label}
@@ -99,15 +134,21 @@ export default function HomePage() {
                 See all
               </Link>
             </div>
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {WATER_BODIES.map((wb, i) => (
-                <LakeCard
-                  key={wb.id}
-                  waterBody={wb}
-                  variant={i === 0 ? "elevated" : "default"}
-                />
-              ))}
-            </div>
+            {waterBodies.length > 0 ? (
+              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {waterBodies.map((wb, i) => (
+                  <LakeCard
+                    key={wb.id}
+                    waterBody={wb}
+                    variant={i === 0 ? "elevated" : "default"}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-lg border border-border-default bg-bg-surface p-6 text-sm text-text-secondary">
+                {loading ? "Loading monitored water bodies..." : "No water bodies found."}
+              </div>
+            )}
           </section>
 
           {/* Explore the Map */}
@@ -124,10 +165,10 @@ export default function HomePage() {
               </Link>
             </div>
             <WaterMap
-              waterBodies={WATER_BODIES}
+              waterBodies={waterBodies}
               selectedId={selectedLakeId}
               onSelect={(wb) => setSelectedLakeId(wb.id)}
-              className="h-[260px] md:h-[320px]"
+              className="h-[380px] md:h-[440px]"
             />
           </section>
 
@@ -145,7 +186,13 @@ export default function HomePage() {
                   All alerts
                 </Link>
               </div>
-              <AlertCard alert={ALERTS[0]} />
+              {alerts[0] ? (
+                <AlertCard alert={alerts[0]} />
+              ) : (
+                <div className="rounded-lg border border-border-default bg-bg-surface p-6 text-sm text-text-secondary">
+                  {loading ? "Loading alerts..." : "No active alerts."}
+                </div>
+              )}
             </div>
 
             <div className="space-y-4">
@@ -160,7 +207,13 @@ export default function HomePage() {
                   All reports
                 </Link>
               </div>
-              <ReportCard report={REPORTS[0]} />
+              {reports[0] ? (
+                <ReportCard report={reports[0]} />
+              ) : (
+                <div className="rounded-lg border border-border-default bg-bg-surface p-6 text-sm text-text-secondary">
+                  {loading ? "Loading reports..." : "No published reports yet."}
+                </div>
+              )}
             </div>
           </section>
 

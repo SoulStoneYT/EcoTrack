@@ -9,26 +9,47 @@ import {
   FilterChip,
   StatusBadge,
 } from "@/frontend/components";
-import { WATER_BODIES } from "@/frontend/data/mock-ecotrack";
+import { ComparisonChartCard } from "@/frontend/components/domain/ComparisonChartCard";
+import type { WaterBody } from "@/frontend/data/mock-ecotrack";
 
 export default function AnalyticsPage() {
   const [season, setSeason] = React.useState<"Monsoon" | "Winter" | "Summer">(
     "Winter"
   );
+  const [viewMode, setViewMode] = React.useState<"split" | "overlay">("overlay");
+  const [waterBodies, setWaterBodies] = React.useState<WaterBody[]>([]);
+  const [loading, setLoading] = React.useState(true);
 
-  const lakeA = WATER_BODIES[0];
-  const lakeB = WATER_BODIES[1];
+  React.useEffect(() => {
+    let active = true;
+    fetch("/api/water-bodies")
+      .then((res) => (res.ok ? res.json() : { items: [] }))
+      .then((data: { items?: WaterBody[] }) => {
+        if (active) setWaterBodies(data.items ?? []);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const compared = waterBodies
+    .filter((wb) => wb.readings.length > 0)
+    .slice(0, 2);
 
   const handleExportCsv = () => {
     const rows = [
-      "WaterBody,Location,Status,TDS_ppm,Turbidity_NTU,Temp_C,Updated",
-      ...WATER_BODIES.map((wb) => {
+      "WaterBody,Location,Status,WQI,TDS_ppm,Turbidity_NTU,Temp_C,Updated",
+      ...waterBodies.map((wb) => {
         const tds = wb.readings.find((r) => r.parameter === "TDS")?.value ?? "";
         const turb =
           wb.readings.find((r) => r.parameter === "Turbidity")?.value ?? "";
         const temp =
           wb.readings.find((r) => r.parameter === "Temperature")?.value ?? "";
-        return `"${wb.name}","${wb.location}","${wb.status}","${tds}","${turb}","${temp}","${wb.updatedAt}"`;
+        return `"${wb.name}","${wb.location}","${wb.status}","${wb.wqi}","${tds}","${turb}","${temp}","${wb.updatedAt}"`;
       }),
     ].join("\n");
 
@@ -50,71 +71,112 @@ export default function AnalyticsPage() {
               Water Quality Analytics
             </h1>
             <p className="mt-1 text-base text-text-secondary">
-              Compare two water bodies side-by-side across seasonal baselines.
+              Compare two water bodies side-by-side or overlaid on shared axes.
             </p>
           </div>
-          <Button variant="secondary" onClick={handleExportCsv}>
+          <Button
+            variant="secondary"
+            onClick={handleExportCsv}
+            disabled={waterBodies.length === 0}
+          >
             <Download className="h-4 w-4" aria-hidden />
             <span>Export CSV</span>
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-2 text-sm font-medium text-text-secondary">
-            Seasonal view:
-          </span>
-          {(["Monsoon", "Winter", "Summer"] as const).map((s) => (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div
+            className="flex flex-wrap items-center gap-2"
+            role="group"
+            aria-label="Seasonal view"
+          >
+            <span className="mr-2 text-sm font-medium text-text-secondary">
+              Seasonal view:
+            </span>
+            {(["Monsoon", "Winter", "Summer"] as const).map((s) => (
+              <FilterChip
+                key={s}
+                active={season === s}
+                onClick={() => setSeason(s)}
+              >
+                {s}
+              </FilterChip>
+            ))}
+          </div>
+
+          <div
+            className="flex flex-wrap items-center gap-2"
+            role="group"
+            aria-label="Chart layout"
+          >
             <FilterChip
-              key={s}
-              active={season === s}
-              onClick={() => setSeason(s)}
+              active={viewMode === "overlay"}
+              onClick={() => setViewMode("overlay")}
             >
-              {s}
+              Overlay chart
             </FilterChip>
-          ))}
-        </div>
-
-        <div className="grid gap-6 lg:grid-cols-2">
-          {[lakeA, lakeB].map((wb) => (
-            <section
-              key={wb.id}
-              className="min-w-0 space-y-4 rounded-lg border border-border-default bg-bg-surface p-6"
+            <FilterChip
+              active={viewMode === "split"}
+              onClick={() => setViewMode("split")}
             >
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h2 className="font-display text-xl font-semibold text-text-primary">
-                    {wb.name}
-                  </h2>
-                  <p className="text-xs text-text-secondary">
-                    {wb.location} · {season} baseline
-                  </p>
-                </div>
-                <StatusBadge status={wb.status} />
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                {wb.readings.map((r) => (
-                  <div
-                    key={r.parameter}
-                    className="rounded-lg bg-bg-subtle p-3"
-                  >
-                    <div className="text-xs text-text-secondary">
-                      {r.parameter}
-                    </div>
-                    <div className="mt-1 font-mono text-lg font-bold text-text-primary">
-                      {r.value}{" "}
-                      <span className="text-xs font-normal text-text-secondary">
-                        {r.unit}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <ChartCard />
-            </section>
-          ))}
+              Side-by-side
+            </FilterChip>
+          </div>
         </div>
+
+        {loading ? (
+          <div className="rounded-lg border border-border-default bg-bg-surface p-6 text-sm text-text-secondary">
+            Loading live analytics...
+          </div>
+        ) : (
+          <div className="space-y-6">
+            {viewMode === "overlay" && compared.length >= 2 && (
+              <ComparisonChartCard lakeA={compared[0]} lakeB={compared[1]} />
+            )}
+
+            <div className="grid gap-6 lg:grid-cols-2">
+              {compared.map((wb) => (
+                <section
+                  key={wb.id}
+                  className="min-w-0 space-y-4 rounded-lg border border-border-default bg-bg-surface p-6"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h2 className="font-display text-xl font-semibold text-text-primary">
+                        {wb.name}
+                      </h2>
+                      <p className="text-xs text-text-secondary">
+                        {wb.location} · {season} baseline
+                      </p>
+                    </div>
+                    <StatusBadge status={wb.status} />
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-3">
+                    {wb.readings.map((r) => (
+                      <div
+                        key={r.parameter}
+                        className="rounded-lg bg-bg-subtle p-3"
+                      >
+                        <div className="text-xs text-text-secondary">
+                          {r.parameter}
+                        </div>
+                        <div className="mt-1 font-mono text-lg font-bold text-text-primary">
+                          {r.value}{" "}
+                          <span className="text-xs font-normal text-text-secondary">
+                            {r.unit}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {viewMode === "split" && <ChartCard waterBodySlug={wb.slug} />}
+                </section>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </AppShell>
   );

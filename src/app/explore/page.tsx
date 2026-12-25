@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useSearchParams } from "next/navigation";
 import {
   AppShell,
   FilterChip,
@@ -9,14 +10,35 @@ import {
   TooltipProvider,
   WaterMap,
 } from "@/frontend/components";
-import { WATER_BODIES } from "@/frontend/data/mock-ecotrack";
+import type { WaterBody } from "@/frontend/data/mock-ecotrack";
 
-export default function ExplorePage() {
-  const [query, setQuery] = React.useState("");
+function ExploreContent({ initialQuery }: { initialQuery: string }) {
+  const [waterBodies, setWaterBodies] = React.useState<WaterBody[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [query, setQuery] = React.useState(initialQuery);
   const [filter, setFilter] = React.useState<"all" | "good" | "iot">("all");
-  const [selectedId, setSelectedId] = React.useState(WATER_BODIES[0].id);
+  const [selectedId, setSelectedId] = React.useState<string>("");
 
-  const filtered = WATER_BODIES.filter((wb) => {
+  React.useEffect(() => {
+    let active = true;
+    fetch("/api/water-bodies")
+      .then((res) => (res.ok ? res.json() : { items: [] }))
+      .then((data: { items?: WaterBody[] }) => {
+        if (!active) return;
+        const items = data.items ?? [];
+        setWaterBodies(items);
+        if (items[0]) setSelectedId(items[0].id);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const filtered = waterBodies.filter((wb) => {
     const matchesFilter =
       filter === "all"
         ? true
@@ -31,20 +53,19 @@ export default function ExplorePage() {
   });
 
   const selectedLake =
-    WATER_BODIES.find((w) => w.id === selectedId) ?? WATER_BODIES[0];
+    waterBodies.find((w) => w.id === selectedId) ?? filtered[0] ?? waterBodies[0];
 
   return (
-    <TooltipProvider>
-      <AppShell>
         <div className="flex flex-col lg:h-[calc(100vh-4rem)] lg:flex-row">
-          {/* Left Sidebar (Desktop 420px) */}
           <aside className="w-full shrink-0 space-y-4 border-b border-border-default bg-bg-surface p-4 md:p-6 lg:w-[420px] lg:overflow-y-auto lg:border-r lg:border-b-0">
             <div>
               <h1 className="font-display text-2xl font-semibold text-text-primary">
                 Explore water bodies
               </h1>
               <p className="mt-1 text-sm text-text-secondary">
-                {filtered.length} monitored · Mumbai, Maharashtra
+                {loading
+                  ? "Loading monitored zones..."
+                  : `${filtered.length} monitored · Mumbai, Maharashtra`}
               </p>
             </div>
 
@@ -56,7 +77,11 @@ export default function ExplorePage() {
               aria-label="Search a water body"
             />
 
-            <div className="flex flex-wrap gap-2">
+            <div
+              className="flex flex-wrap gap-2"
+              role="group"
+              aria-label="Filter water bodies"
+            >
               <FilterChip active={filter === "all"} onClick={() => setFilter("all")}>
                 All
               </FilterChip>
@@ -102,7 +127,6 @@ export default function ExplorePage() {
             </div>
           </aside>
 
-          {/* Right Split Map + Floating Preview */}
           <div className="relative flex-1 p-4 lg:p-6">
             <WaterMap
               waterBodies={filtered}
@@ -111,11 +135,35 @@ export default function ExplorePage() {
               className="h-[340px] lg:h-full"
             />
 
-            <div className="mt-4 lg:absolute lg:bottom-10 lg:left-10 lg:z-[400] lg:mt-0 lg:w-72">
-              <LakeCard waterBody={selectedLake} variant="elevated" />
-            </div>
+            {selectedLake && (
+              <div className="mt-4 lg:absolute lg:bottom-10 lg:left-10 lg:mt-0 lg:w-72">
+                <LakeCard waterBody={selectedLake} variant="elevated" />
+              </div>
+            )}
           </div>
         </div>
+  );
+}
+
+function ExploreWithParams() {
+  const searchParams = useSearchParams();
+  const q = searchParams.get("q") ?? "";
+  return <ExploreContent key={q} initialQuery={q} />;
+}
+
+export default function ExplorePage() {
+  return (
+    <TooltipProvider>
+      <AppShell>
+        <React.Suspense
+          fallback={
+            <div className="mx-auto max-w-[1280px] px-4 py-8 text-sm text-text-secondary md:px-6 xl:px-20">
+              Loading map explorer...
+            </div>
+          }
+        >
+          <ExploreWithParams />
+        </React.Suspense>
       </AppShell>
     </TooltipProvider>
   );

@@ -1,137 +1,483 @@
 "use client";
 
 import * as React from "react";
+import { Download, X } from "lucide-react";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { FilterChip } from "@/frontend/components/ui/Chips";
+import { StatusBadge } from "@/frontend/components/ui/StatusBadge";
+import type { SeriesPoint } from "@/backend/services/waterBodies";
 
 type Parameter = "TDS" | "Turbidity" | "Temp.";
 type Range = "24 h" | "7 d" | "30 d" | "6 mo" | "Custom";
 
-const SERIES: Record<Parameter, { pointsLeft: number[]; pointsRight: number[]; unit: string }> = {
+const PARAM_META: Record<
+  Parameter,
+  {
+    key: "tds" | "turbidity" | "temperature";
+    unit: string;
+    limit: number;
+    limitLabel: string;
+    standard: string;
+  }
+> = {
   TDS: {
-    pointsLeft: [310, 325, 318, 345, 332, 360, 348],
-    pointsRight: [338, 346, 330, 355],
+    key: "tds",
     unit: "ppm",
+    limit: 500,
+    limitLabel: "CPCB 500 ppm",
+    standard: "CPCB Class C",
   },
   Turbidity: {
-    pointsLeft: [3.8, 4.1, 3.9, 4.6, 4.3, 4.9, 4.5],
-    pointsRight: [4.2, 4.4, 4.0, 4.2],
+    key: "turbidity",
     unit: "NTU",
+    limit: 5.0,
+    limitLabel: "WHO 5.0 NTU",
+    standard: "WHO",
   },
   "Temp.": {
-    pointsLeft: [25.8, 26.0, 26.1, 26.5, 26.3, 26.7, 26.4],
-    pointsRight: [26.2, 26.5, 26.3, 26.4],
+    key: "temperature",
     unit: "°C",
+    limit: 35,
+    limitLabel: "Limit 35 °C",
+    standard: "Surface Guideline",
   },
 };
 
-function toSvgPath(values: number[], xStart: number, xStep: number, min: number, max: number) {
-  return values
-    .map((val, idx) => {
-      const x = xStart + idx * xStep;
-      const norm = (val - min) / (max - min || 1);
-      const y = 110 - norm * 80;
-      return `${idx === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
+const FALLBACK_SERIES: SeriesPoint[] = [
+  { recordedAt: "2026-12-19T06:00:00Z", tds: 310, turbidity: 3.8, temperature: 25.8 },
+  { recordedAt: "2026-12-20T06:00:00Z", tds: 325, turbidity: 4.1, temperature: 26.0 },
+  { recordedAt: "2026-12-21T06:00:00Z", tds: 318, turbidity: 3.9, temperature: 26.1 },
+  { recordedAt: "2026-12-22T06:00:00Z", tds: 345, turbidity: 4.6, temperature: 26.5 },
+  { recordedAt: "2026-12-23T06:00:00Z", tds: 332, turbidity: 4.3, temperature: 26.3 },
+  { recordedAt: "2026-12-24T06:00:00Z", tds: 360, turbidity: 4.9, temperature: 26.7 },
+  { recordedAt: "2026-12-25T06:00:00Z", tds: 338, turbidity: 4.2, temperature: 26.4 },
+];
+
+interface ChartRow extends SeriesPoint {
+  timeLabel: string;
+  fullTime: string;
+  value: number;
+  delta: number | null;
+  pointStatus: "good" | "warning" | "critical";
 }
 
-export function ChartCard({ title }: { title?: string }) {
+function formatTickLabel(iso: string, range: Range): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  if (range === "24 h") {
+    return date.toLocaleTimeString("en-IN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+  }
+  return date.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+}
+
+function formatFullTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString("en-IN", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
+
+function getDotColor(status: "good" | "warning" | "critical"): string {
+  if (status === "critical") return "#DC2626";
+  if (status === "warning") return "#D97706";
+  return "#0EA5E9";
+}
+
+export function ChartCard({
+  title,
+  waterBodySlug,
+}: {
+  title?: string;
+  /** When provided, fetches live time-bucketed sensor readings from `/api/water-bodies/[slug]`. */
+  waterBodySlug?: string;
+}) {
   const [param, setParam] = React.useState<Parameter>("TDS");
   const [range, setRange] = React.useState<Range>("7 d");
+  const [customFrom, setCustomFrom] = React.useState("");
+  const [customTo, setCustomTo] = React.useState("");
+  const [liveSeries, setLiveSeries] = React.useState<SeriesPoint[] | null>(null);
+  const [loading, setLoading] = React.useState(false);
+  const [pinnedPoint, setPinnedPoint] = React.useState<ChartRow | null>(null);
 
-  const data = SERIES[param];
-  const all = [...data.pointsLeft, ...data.pointsRight];
-  const min = Math.min(...all) * 0.95;
-  const max = Math.max(...all) * 1.05;
+  const gradientId = React.useId().replace(/:/g, "");
+  const meta = PARAM_META[param];
 
-  const leftPath = toSvgPath(data.pointsLeft, 12, 34, min, max);
-  const rightPath = toSvgPath(data.pointsRight, 290, 38, min, max);
+  React.useEffect(() => {
+    if (!waterBodySlug) return;
+    if (range === "Custom" && !customFrom && !customTo) return;
+
+    let active = true;
+    setLoading(true);
+    const params = new URLSearchParams({ range });
+    if (range === "Custom" && customFrom) params.set("from", customFrom);
+    if (range === "Custom" && customTo) params.set("to", customTo);
+
+    fetch(`/api/water-bodies/${encodeURIComponent(waterBodySlug)}?${params.toString()}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { series?: SeriesPoint[] } | null) => {
+        if (active && Array.isArray(data?.series)) {
+          setLiveSeries(data.series);
+          setPinnedPoint(null);
+        }
+      })
+      .catch(() => {
+        if (active) setLiveSeries(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [waterBodySlug, range, customFrom, customTo]);
+
+  const rawPoints =
+    liveSeries && liveSeries.length > 0 ? liveSeries : FALLBACK_SERIES;
+  const isLive = Boolean(liveSeries && liveSeries.length > 0);
+
+  const chartData: ChartRow[] = React.useMemo(() => {
+    return rawPoints.map((pt, idx) => {
+      const val = pt[meta.key];
+      const prev = idx > 0 ? rawPoints[idx - 1][meta.key] : null;
+      const pointStatus: "good" | "warning" | "critical" =
+        val > meta.limit
+          ? "critical"
+          : val >= meta.limit * 0.85
+            ? "warning"
+            : "good";
+      return {
+        ...pt,
+        timeLabel: formatTickLabel(pt.recordedAt, range),
+        fullTime: formatFullTime(pt.recordedAt),
+        value: Number(val.toFixed(param === "TDS" ? 0 : 1)),
+        delta:
+          prev !== null
+            ? Number((val - prev).toFixed(param === "TDS" ? 0 : 1))
+            : null,
+        pointStatus,
+      };
+    });
+  }, [rawPoints, meta.key, meta.limit, param, range]);
+
+  const values = chartData.map((d) => d.value);
+  const minVal = Math.min(...values);
+  const maxVal = Math.max(...values);
+  const avgVal = values.reduce((a, b) => a + b, 0) / (values.length || 1);
+  const latestVal = values[values.length - 1];
+  const breachCount = chartData.filter((d) => d.pointStatus === "critical").length;
+
+  const yDomainMax = Math.ceil(Math.max(maxVal, meta.limit) * 1.12);
+  const yDomainMin = Math.floor(Math.max(0, minVal * 0.88));
+
+  const handleExportCsv = () => {
+    const csv = [
+      "Timestamp,TDS_ppm,Turbidity_NTU,Temperature_C",
+      ...rawPoints.map(
+        (pt) => `${pt.recordedAt},${pt.tds},${pt.turbidity},${pt.temperature}`
+      ),
+    ].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${waterBodySlug ?? "ecotrack"}-${param.replace(/\./g, "").toLowerCase()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
-    <div className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-4">
-      {title && (
-        <h3 className="font-display text-lg font-semibold text-text-primary">
-          {title}
-        </h3>
+    <div className="rounded-lg border border-border-default bg-bg-surface p-5 md:p-6 space-y-4">
+      {/* Header row */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {title && (
+            <h3 className="font-display text-lg font-semibold text-text-primary">
+              {title}
+            </h3>
+          )}
+          {waterBodySlug && (
+            <span className="font-mono text-[11px] text-text-secondary">
+              {loading
+                ? "Loading..."
+                : isLive
+                  ? `Live · ${chartData.length} pts`
+                  : "Sample baseline"}
+            </span>
+          )}
+          {breachCount > 0 && (
+            <StatusBadge
+              status="critical"
+              label={`${breachCount} breach${breachCount > 1 ? "es" : ""}`}
+            />
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={handleExportCsv}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border-default px-2.5 py-1.5 text-xs font-medium text-text-secondary hover:border-text-primary hover:text-text-primary transition-colors cursor-pointer"
+        >
+          <Download className="h-3.5 w-3.5" aria-hidden />
+          <span>CSV</span>
+        </button>
+      </div>
+
+      {/* Parameter chips */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Chart parameter">
+          {(["TDS", "Turbidity", "Temp."] as Parameter[]).map((p) => (
+            <FilterChip
+              key={p}
+              active={param === p}
+              onClick={() => {
+                setParam(p);
+                setPinnedPoint(null);
+              }}
+            >
+              {p}
+            </FilterChip>
+          ))}
+        </div>
+        <span className="font-mono text-[11px] text-text-secondary">
+          {meta.standard} limit: {meta.limit} {meta.unit} · click any point to inspect
+        </span>
+      </div>
+
+      {/* Interactive Recharts AreaChart */}
+      <div className="h-64 w-full min-w-0">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart
+            data={chartData}
+            margin={{ top: 12, right: 12, left: -12, bottom: 4 }}
+            onClick={(state) => {
+              const payload = (
+                state as { activePayload?: { payload: ChartRow }[] } | null
+              )?.activePayload?.[0]?.payload;
+              if (payload) {
+                setPinnedPoint(payload);
+              }
+            }}
+          >
+            <defs>
+              <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#0EA5E9" stopOpacity={0.28} />
+                <stop offset="95%" stopColor="#0EA5E9" stopOpacity={0.02} />
+              </linearGradient>
+            </defs>
+
+            <CartesianGrid
+              stroke="var(--border-default)"
+              strokeDasharray="3 3"
+              vertical={false}
+            />
+
+            <XAxis
+              dataKey="timeLabel"
+              tick={{ fill: "var(--text-secondary)", fontSize: 11 }}
+              axisLine={{ stroke: "var(--border-default)" }}
+              tickLine={false}
+              minTickGap={24}
+            />
+
+            <YAxis
+              domain={[yDomainMin, yDomainMax]}
+              tick={{ fill: "var(--text-secondary)", fontSize: 11 }}
+              axisLine={false}
+              tickLine={false}
+              width={52}
+            />
+
+            <ReferenceLine
+              y={meta.limit}
+              stroke="#B91C1C"
+              strokeDasharray="5 4"
+              strokeWidth={1.5}
+              label={{
+                value: meta.limitLabel,
+                position: "insideTopRight",
+                fill: "#B91C1C",
+                fontSize: 10,
+                fontWeight: 600,
+              }}
+            />
+
+            <Tooltip
+              cursor={{ stroke: "var(--border-strong)", strokeDasharray: "3 3" }}
+              content={({ active, payload }) => {
+                if (!active || !payload || payload.length === 0) return null;
+                const row = payload[0].payload as ChartRow;
+                return (
+                  <div className="rounded-lg border border-border-default bg-bg-surface p-3 shadow-lg text-xs space-y-1">
+                    <div className="font-medium text-text-secondary">
+                      {row.fullTime}
+                    </div>
+                    <div className="flex items-center gap-2 font-mono text-sm font-bold text-text-primary">
+                      <span>
+                        {row.value} {meta.unit}
+                      </span>
+                      {row.delta !== null && row.delta !== 0 && (
+                        <span
+                          className={
+                            row.delta > 0
+                              ? "text-[11px] font-medium text-status-warning-fg"
+                              : "text-[11px] font-medium text-status-good-fg"
+                          }
+                        >
+                          {row.delta > 0 ? `+${row.delta}` : row.delta}
+                        </span>
+                      )}
+                    </div>
+                    <div
+                      className={
+                        row.pointStatus === "critical"
+                          ? "font-medium text-status-critical-fg"
+                          : row.pointStatus === "warning"
+                            ? "font-medium text-status-warning-fg"
+                            : "font-medium text-status-good-fg"
+                      }
+                    >
+                      {row.pointStatus === "critical"
+                        ? `Above ${meta.standard} limit`
+                        : row.pointStatus === "warning"
+                          ? "Approaching threshold"
+                          : "Within safe range"}
+                    </div>
+                    <div className="text-[10px] text-text-secondary">
+                      Click to pin all 3 metrics
+                    </div>
+                  </div>
+                );
+              }}
+            />
+
+            <Area
+              type="monotone"
+              dataKey="value"
+              stroke="#0EA5E9"
+              strokeWidth={2.5}
+              fill={`url(#${gradientId})`}
+              activeDot={{ r: 6, stroke: "#FFFFFF", strokeWidth: 2 }}
+              dot={(dotProps) => {
+                const { cx, cy, payload, index } = dotProps as {
+                  cx?: number;
+                  cy?: number;
+                  payload?: ChartRow;
+                  index?: number;
+                };
+                if (cx === undefined || cy === undefined || !payload) {
+                  return <g key={`empty-${index}`} />;
+                }
+                const isPinned = pinnedPoint?.recordedAt === payload.recordedAt;
+                const fill = getDotColor(payload.pointStatus);
+                return (
+                  <circle
+                    key={`dot-${payload.recordedAt}-${index}`}
+                    cx={cx}
+                    cy={cy}
+                    r={isPinned ? 6 : payload.pointStatus === "critical" ? 4.5 : 3}
+                    fill={fill}
+                    stroke="#FFFFFF"
+                    strokeWidth={isPinned ? 2.5 : 1.5}
+                    className="cursor-pointer"
+                  />
+                );
+              }}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+
+      {/* Pinned point inspector (shows all 3 metrics when a point is clicked) */}
+      {pinnedPoint && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-text-primary/20 bg-bg-subtle p-3 text-xs">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-semibold text-text-primary">
+              Pinned: {pinnedPoint.fullTime}
+            </span>
+            <span className="font-mono text-text-primary">
+              TDS: <strong>{Math.round(pinnedPoint.tds)} ppm</strong>
+            </span>
+            <span className="font-mono text-text-primary">
+              Turb: <strong>{pinnedPoint.turbidity.toFixed(1)} NTU</strong>
+            </span>
+            <span className="font-mono text-text-primary">
+              Temp: <strong>{pinnedPoint.temperature.toFixed(1)} °C</strong>
+            </span>
+            <StatusBadge
+              status={pinnedPoint.pointStatus}
+              label={
+                pinnedPoint.pointStatus === "critical"
+                  ? "Breached"
+                  : pinnedPoint.pointStatus === "warning"
+                    ? "Near limit"
+                    : "Compliant"
+              }
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setPinnedPoint(null)}
+            aria-label="Clear pinned reading"
+            className="rounded p-1 text-text-secondary hover:bg-bg-surface hover:text-text-primary cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden />
+          </button>
+        </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Chart parameter">
-        {(["TDS", "Turbidity", "Temp."] as Parameter[]).map((p) => (
-          <FilterChip key={p} active={param === p} onClick={() => setParam(p)}>
-            {p}
-          </FilterChip>
+      {/* Summary statistics strip */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        {[
+          { label: "Min", value: `${minVal} ${meta.unit}` },
+          {
+            label: "Average",
+            value: `${avgVal.toFixed(param === "TDS" ? 0 : 1)} ${meta.unit}`,
+          },
+          { label: "Max", value: `${maxVal} ${meta.unit}` },
+          { label: "Latest", value: `${latestVal} ${meta.unit}` },
+        ].map((stat) => (
+          <div key={stat.label} className="rounded-lg bg-bg-page px-3 py-2">
+            <div className="text-[11px] text-text-secondary">{stat.label}</div>
+            <div className="font-mono text-sm font-bold text-text-primary">
+              {stat.value}
+            </div>
+          </div>
         ))}
       </div>
 
-      <div className="relative w-full overflow-hidden">
-        <svg
-          viewBox="0 0 420 130"
-          className="h-36 w-full"
-          role="img"
-          aria-label={`${param} trend over ${range} showing a brief device offline gap`}
-        >
-          {/* Grid lines */}
-          {[25, 55, 85, 115].map((y) => (
-            <line
-              key={y}
-              x1="0"
-              y1={y}
-              x2="420"
-              y2={y}
-              stroke="var(--border-default)"
-              strokeWidth="1"
-            />
-          ))}
-
-          {/* Device offline gap */}
-          <rect
-            x="224"
-            y="8"
-            width="58"
-            height="112"
-            fill="var(--bg-subtle)"
-            rx="4"
-          />
-          <text
-            x="253"
-            y="108"
-            textAnchor="middle"
-            fill="var(--text-secondary)"
-            fontSize="10"
-          >
-            Device offline
-          </text>
-
-          {/* Line series (#0EA5E9 sky) */}
-          <path
-            d={leftPath}
-            fill="none"
-            stroke="var(--chart-line)"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d={rightPath}
-            fill="none"
-            stroke="var(--chart-line)"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+      {/* Range selector + working Custom date range */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Time range">
           {(["24 h", "7 d", "30 d", "6 mo", "Custom"] as Range[]).map((r) => (
             <button
               key={r}
               type="button"
-              onClick={() => setRange(r)}
+              onClick={() => {
+                setRange(r);
+                setPinnedPoint(null);
+              }}
               aria-pressed={range === r}
               className={[
-                "inline-flex min-h-[44px] items-center rounded px-2.5 text-xs font-medium cursor-pointer transition-colors md:min-h-[32px]",
+                "inline-flex min-h-[36px] items-center rounded px-2.5 text-xs font-medium cursor-pointer transition-colors md:min-h-[32px]",
                 range === r
                   ? "bg-bg-subtle text-text-link font-semibold"
                   : "text-text-secondary hover:bg-bg-subtle/60 hover:text-text-primary",
@@ -141,9 +487,29 @@ export function ChartCard({ title }: { title?: string }) {
             </button>
           ))}
         </div>
-        <span className="font-mono text-xs text-text-secondary">
-          Latest: {all[all.length - 1]} {data.unit}
-        </span>
+
+        {range === "Custom" && (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <label className="flex items-center gap-1 text-text-secondary">
+              From
+              <input
+                type="date"
+                value={customFrom}
+                onChange={(e) => setCustomFrom(e.target.value)}
+                className="rounded border border-border-default bg-bg-surface px-2 py-1 font-mono text-xs text-text-primary"
+              />
+            </label>
+            <label className="flex items-center gap-1 text-text-secondary">
+              To
+              <input
+                type="date"
+                value={customTo}
+                onChange={(e) => setCustomTo(e.target.value)}
+                className="rounded border border-border-default bg-bg-surface px-2 py-1 font-mono text-xs text-text-primary"
+              />
+            </label>
+          </div>
+        )}
       </div>
     </div>
   );

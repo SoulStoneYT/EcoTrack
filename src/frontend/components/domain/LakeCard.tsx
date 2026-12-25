@@ -22,23 +22,40 @@ export function LakeCard({
       ? "bg-bg-surface shadow-md border border-transparent"
       : "bg-bg-surface border border-border-default hover:border-border-strong";
 
+  const clampedWqi = Math.max(0, Math.min(100, waterBody.wqi));
+  const barColor =
+    waterBody.status === "good"
+      ? "bg-status-good-fg"
+      : waterBody.status === "warning"
+        ? "bg-status-warning-fg"
+        : waterBody.status === "critical"
+          ? "bg-status-critical-fg"
+          : "bg-status-nodata-fg";
+
   return (
     <Link
       href={targetHref}
-      className={`group block overflow-hidden rounded-lg transition-all ${surfaceClasses}`}
+      className={`group flex h-full flex-col overflow-hidden rounded-lg transition-all ${surfaceClasses}`}
     >
-      {/* Map thumbnail area */}
-      <div
-        className="relative h-28 w-full bg-map-water/70"
-        aria-hidden
-      >
-        <div className="absolute inset-0 flex items-center justify-center">
-          <div className="h-14 w-28 rounded-full bg-map-water shadow-inner" />
+      {/* Compact water body summary band */}
+      <div className="space-y-2 border-b border-border-default bg-bg-subtle/60 px-6 py-4">
+        <div className="flex items-center justify-between gap-2 text-xs text-text-secondary">
+          <span className="font-medium text-text-primary">{waterBody.type}</span>
+          <span className="font-mono">{waterBody.satellite.waterExtentHa}</span>
+        </div>
+        <div
+          className="h-1.5 w-full overflow-hidden rounded-full bg-border-default"
+          aria-hidden
+        >
+          <div
+            className={`h-full rounded-full transition-all ${barColor}`}
+            style={{ width: `${clampedWqi}%` }}
+          />
         </div>
       </div>
 
-      <div className="space-y-3 border-t border-border-default bg-bg-surface p-6">
-        <div>
+      <div className="flex flex-1 flex-col gap-3 bg-bg-surface p-6">
+        <div className="min-w-0">
           <h3 className="font-display text-lg font-semibold text-text-primary group-hover:text-text-link transition-colors">
             {waterBody.name}
           </h3>
@@ -51,14 +68,15 @@ export function LakeCard({
           <SourceTag>{waterBody.sourceType}</SourceTag>
         </div>
 
-        <div className="flex items-center justify-between gap-2 text-xs text-text-secondary">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 pt-1 text-xs text-text-secondary">
           <FreshnessChip freshness={waterBody.freshness} />
           {waterBody.readings[0] ? (
-            <span className="font-mono font-medium text-text-primary">
-              {waterBody.readings[0].parameter}: {waterBody.readings[0].value} {waterBody.readings[0].unit}
+            <span className="font-mono font-medium text-text-primary break-words">
+              {waterBody.readings[0].parameter}: {waterBody.readings[0].value}{" "}
+              {waterBody.readings[0].unit}
             </span>
           ) : (
-            <span className="font-mono font-medium text-text-primary">
+            <span className="font-mono font-medium text-text-primary break-words">
               Extent: {waterBody.satellite.waterExtentHa}
             </span>
           )}

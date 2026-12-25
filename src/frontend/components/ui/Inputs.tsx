@@ -8,7 +8,11 @@ export interface SearchFieldProps
 }
 
 export const SearchField = React.forwardRef<HTMLInputElement, SearchFieldProps>(
-  ({ error, onClear, value, className = "", ...props }, ref) => {
+  ({ error, onClear, value, id, name, className = "", ...props }, ref) => {
+    const generatedId = React.useId();
+    const inputId = id ?? generatedId;
+    const inputName = name ?? inputId;
+    const errorId = `${inputId}-error`;
     const hasValue = typeof value === "string" && value.length > 0;
     return (
       <div className={`w-full ${className}`}>
@@ -19,11 +23,14 @@ export const SearchField = React.forwardRef<HTMLInputElement, SearchFieldProps>(
           />
           <input
             ref={ref}
+            id={inputId}
+            name={inputName}
             type="search"
             value={value}
             aria-invalid={Boolean(error)}
+            aria-describedby={error ? errorId : undefined}
             className={[
-              "h-[42px] w-full rounded-lg bg-bg-surface pl-10 pr-9 text-sm text-text-primary placeholder:text-text-secondary transition-shadow",
+              "h-[44px] w-full rounded-lg bg-bg-surface pl-10 pr-11 text-sm text-text-primary placeholder:text-text-secondary transition-shadow md:h-[42px] md:pr-9",
               "focus:outline-none",
               error
                 ? "border-2 border-[#EF4444] shadow-[0_0_0_3px_rgba(239,68,68,0.12)]"
@@ -36,14 +43,14 @@ export const SearchField = React.forwardRef<HTMLInputElement, SearchFieldProps>(
               type="button"
               onClick={onClear}
               aria-label="Clear search"
-              className="absolute right-2.5 rounded p-1 text-text-secondary hover:bg-bg-subtle hover:text-text-primary"
+              className="absolute right-0.5 inline-flex h-11 w-11 items-center justify-center rounded-lg text-text-secondary hover:bg-bg-subtle hover:text-text-primary cursor-pointer md:right-1 md:h-8 md:w-8 md:rounded"
             >
-              <X className="h-3.5 w-3.5" aria-hidden />
+              <X className="h-4 w-4 md:h-3.5 md:w-3.5" aria-hidden />
             </button>
           )}
         </div>
         {error && (
-          <p role="alert" className="mt-1 text-xs text-status-critical-fg">
+          <p id={errorId} role="alert" className="mt-1 text-xs text-status-critical-fg">
             {error}
           </p>
         )}

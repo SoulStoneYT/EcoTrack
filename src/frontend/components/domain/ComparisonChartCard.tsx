@@ -1,0 +1,183 @@
+"use client";
+
+import * as React from "react";
+import {
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { FilterChip } from "@/frontend/components/ui/Chips";
+import type { SeriesPoint } from "@/backend/services/waterBodies";
+import type { WaterBody } from "@/frontend/data/mock-ecotrack";
+
+type Parameter = "TDS" | "Turbidity" | "Temp.";
+type Range = "24 h" | "7 d" | "30 d";
+
+const PARAM_CONFIG: Record<
+  Parameter,
+  { key: "tds" | "turbidity" | "temperature"; unit: string; limit: number; limitLabel: string }
+> = {
+  TDS: { key: "tds", unit: "ppm", limit: 500, limitLabel: "CPCB 500 ppm" },
+  Turbidity: { key: "turbidity", unit: "NTU", limit: 5.0, limitLabel: "WHO 5.0 NTU" },
+  "Temp.": { key: "temperature", unit: "°C", limit: 35, limitLabel: "Limit 35 °C" },
+};
+
+/**
+ * Interactive dual-lake overlay chart plotting two water bodies on shared axes
+ * for direct comparison in `/analytics`.
+ */
+export function ComparisonChartCard({
+  lakeA,
+  lakeB,
+}: {
+  lakeA: WaterBody;
+  lakeB: WaterBody;
+}) {
+  const [param, setParam] = React.useState<Parameter>("TDS");
+  const [range, setRange] = React.useState<Range>("7 d");
+  const [seriesA, setSeriesA] = React.useState<SeriesPoint[]>([]);
+  const [seriesB, setSeriesB] = React.useState<SeriesPoint[]>([]);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    let active = true;
+    setLoading(true);
+    Promise.all([
+      fetch(`/api/water-bodies/${encodeURIComponent(lakeA.slug)}?range=${encodeURIComponent(range)}`).then((r) =>
+        r.ok ? r.json() : { series: [] }
+      ),
+      fetch(`/api/water-bodies/${encodeURIComponent(lakeB.slug)}?range=${encodeURIComponent(range)}`).then((r) =>
+        r.ok ? r.json() : { series: [] }
+      ),
+    ])
+      .then(([resA, resB]) => {
+        if (!active) return;
+        setSeriesA((resA.series ?? []) as SeriesPoint[]);
+        setSeriesB((resB.series ?? []) as SeriesPoint[]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [lakeA.slug, lakeB.slug, range]);
+
+  const cfg = PARAM_CONFIG[param];
+  const merged = React.useMemo(() => {
+    const maxLen = Math.max(seriesA.length, seriesB.length);
+    const rows = [];
+    for (let i = 0; i < maxLen; i += 1) {
+      const ptA = seriesA[i];
+      const ptB = seriesB[i];
+      const refIso = ptA?.recordedAt ?? ptB?.recordedAt ?? "";
+      const date = new Date(refIso);
+      const label = Number.isNaN(date.getTime())
+        ? `#${i + 1}`
+        : range === "24 h"
+          ? date.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false })
+          : date.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+      rows.push({
+        label,
+        a: ptA ? Number(ptA[cfg.key].toFixed(1)) : null,
+        b: ptB ? Number(ptB[cfg.key].toFixed(1)) : null,
+      });
+    }
+    return rows;
+  }, [seriesA, seriesB, cfg.key, range]);
+
+  return (
+    <div className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl font-semibold text-text-primary">
+            Overlay Comparison: {lakeA.name} vs {lakeB.name}
+          </h2>
+          <p className="text-xs text-text-secondary">
+            {loading ? "Loading series..." : `Shared axes · ${cfg.unit} · hover to compare exact readings`}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {(["TDS", "Turbidity", "Temp."] as Parameter[]).map((p) => (
+            <FilterChip key={p} active={param === p} onClick={() => setParam(p)}>
+              {p}
+            </FilterChip>
+          ))}
+        </div>
+      </div>
+
+      <div className="h-80 w-full min-w-0">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={merged} margin={{ top: 14, right: 16, left: -8, bottom: 4 }}>
+            <CartesianGrid stroke="var(--border-default)" strokeDasharray="3 3" vertical={false} />
+            <XAxis
+              dataKey="label"
+              tick={{ fill: "var(--text-secondary)", fontSize: 11 }}
+              axisLine={{ stroke: "var(--border-default)" }}
+              tickLine={false}
+              minTickGap={24}
+            />
+            <YAxis
+              tick={{ fill: "var(--text-secondary)", fontSize: 11 }}
+              axisLine={false}
+              tickLine={false}
+              width={52}
+            />
+            <ReferenceLine
+              y={cfg.limit}
+              stroke="#B91C1C"
+              strokeDasharray="5 4"
+              strokeWidth={1.5}
+              label={{ value: cfg.limitLabel, position: "insideTopRight", fill: "#B91C1C", fontSize: 10 }}
+            />
+            <Tooltip
+              contentStyle={{
+                backgroundColor: "var(--bg-surface)",
+                borderColor: "var(--border-default)",
+                borderRadius: "8px",
+                fontSize: "12px",
+              }}
+              formatter={(value) => [`${value ?? "—"} ${cfg.unit}`, ""]}
+            />
+            <Legend wrapperStyle={{ fontSize: "12px" }} />
+            <Line
+              type="monotone"
+              dataKey="a"
+              name={lakeA.name}
+              stroke="#059669"
+              strokeWidth={2.5}
+              dot={{ r: 3 }}
+              activeDot={{ r: 5 }}
+              connectNulls
+            />
+            <Line
+              type="monotone"
+              dataKey="b"
+              name={lakeB.name}
+              stroke="#0EA5E9"
+              strokeWidth={2.5}
+              dot={{ r: 3 }}
+              activeDot={{ r: 5 }}
+              connectNulls
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {(["24 h", "7 d", "30 d"] as Range[]).map((r) => (
+          <FilterChip key={r} active={range === r} onClick={() => setRange(r)}>
+            {r}
+          </FilterChip>
+        ))}
+      </div>
+    </div>
+  );
+}

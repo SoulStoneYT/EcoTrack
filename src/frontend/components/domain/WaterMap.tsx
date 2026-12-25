@@ -18,6 +18,12 @@ const LeafletWaterMap = dynamic(
   }
 );
 
+const LAYER_OPTIONS: { id: MapLayerMode; label: string }[] = [
+  { id: "pins", label: "Pins" },
+  { id: "heatmap", label: "Heatmap" },
+  { id: "satellite", label: "Satellite" },
+];
+
 export interface WaterMapProps {
   waterBodies: WaterBody[];
   selectedId?: string;
@@ -37,55 +43,62 @@ export function WaterMap({
 
   return (
     <div
-      className={`relative isolate z-0 overflow-hidden rounded-lg border border-border-default bg-map-land ${className}`}
+      className={`flex flex-col overflow-hidden rounded-lg border border-border-default bg-bg-surface ${className}`}
       role="region"
       aria-label="Interactive GIS water bodies map"
     >
-      {/* Floating Map Layer Switcher */}
-      <div className="absolute left-3 top-3 z-[400] flex max-w-[calc(100%-4.5rem)] flex-wrap items-center gap-1 rounded-lg border border-border-default bg-bg-surface/95 p-1 shadow-default">
-        <FilterChip
-          active={layerMode === "pins"}
-          onClick={() => setLayerMode("pins")}
-        >
-          Probe Pins
-        </FilterChip>
-        <FilterChip
-          active={layerMode === "heatmap"}
-          onClick={() => setLayerMode("heatmap")}
-        >
-          Contamination Heatmap
-        </FilterChip>
-        <FilterChip
-          active={layerMode === "satellite"}
-          onClick={() => setLayerMode("satellite")}
-        >
-          Satellite
-        </FilterChip>
-      </div>
-
-      {/* Leaflet GIS Map */}
-      <LeafletWaterMap
-        waterBodies={waterBodies}
-        selectedId={selectedId}
-        layerMode={layerMode}
-        onSelect={onSelect}
-      />
-
-      {/* Compact Heatmap Legend */}
-      <div className="pointer-events-none absolute bottom-3 right-3 z-[400] w-56 rounded-lg border border-border-default bg-bg-surface/95 p-3 shadow-default">
-        <div className="text-[11px] font-medium text-text-primary">
-          WQI / Contamination Risk
-        </div>
+      {/* Map View Toolbar (outside Leaflet panes so it is never covered) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-default bg-bg-surface px-3 py-2">
         <div
-          className="mt-1.5 h-2 w-full rounded bg-gradient-to-r from-[#22C55E] via-[#EAB308] to-[#EF4444]"
-          aria-hidden
-        />
-        <div className="mt-1 flex justify-between text-[10px] text-text-secondary">
-          <span>Good (80+)</span>
-          <span>Warning</span>
-          <span>Critical (&lt;30)</span>
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="Map view"
+        >
+          {LAYER_OPTIONS.map((opt) => (
+            <FilterChip
+              key={opt.id}
+              active={layerMode === opt.id}
+              onClick={() => setLayerMode(opt.id)}
+            >
+              {opt.label}
+            </FilterChip>
+          ))}
         </div>
+        <span className="hidden text-xs text-text-secondary sm:inline">
+          {layerMode === "pins"
+            ? "Status markers"
+            : layerMode === "heatmap"
+              ? "WQI risk overlay"
+              : "Esri satellite imagery"}
+        </span>
       </div>
+
+      {/* Isolated Leaflet GIS Map Canvas */}
+      <div className="relative isolate z-0 min-h-[220px] flex-1 bg-map-land">
+        <LeafletWaterMap
+          waterBodies={waterBodies}
+          selectedId={selectedId}
+          layerMode={layerMode}
+          onSelect={onSelect}
+        />
+      </div>
+
+      {/* Heatmap Legend Bar (only shown in Heatmap mode; never covers map attribution) */}
+      {layerMode === "heatmap" && (
+        <div className="flex shrink-0 flex-col gap-1.5 border-t border-border-default bg-bg-surface px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+          <span className="text-xs font-medium text-text-primary">
+            WQI / Contamination Risk
+          </span>
+          <div className="flex items-center gap-2 sm:w-64">
+            <span className="text-[11px] text-text-secondary">Good (80+)</span>
+            <div
+              className="h-2 flex-1 rounded bg-gradient-to-r from-[#22C55E] via-[#EAB308] to-[#EF4444]"
+              aria-hidden
+            />
+            <span className="text-[11px] text-text-secondary">Critical (&lt;30)</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

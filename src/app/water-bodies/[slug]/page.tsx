@@ -4,6 +4,7 @@ import {
   AlertCard,
   AppShell,
   ChartCard,
+  DownloadLakeReportButton,
   FollowModal,
   FreshnessChip,
   ListRow,
@@ -15,17 +16,15 @@ import {
   StatusBadge,
   WQIBadge,
 } from "@/frontend/components";
+import { getWaterBodyBySlug } from "@/backend/services/waterBodies";
 import {
-  ALERTS,
-  COMPLIANCE_CHECKS,
-  REMEDIATION_PLAN,
-  REPORTS,
-  WATER_BODIES,
-} from "@/frontend/data/mock-ecotrack";
+  getLatestRemediationSteps,
+  listAlerts,
+  listComplianceChecks,
+} from "@/backend/services/alerts";
+import { listPublishedReports } from "@/backend/services/reports";
 
-export function generateStaticParams() {
-  return WATER_BODIES.map((wb) => ({ slug: wb.slug }));
-}
+export const instant = false;
 
 export default async function WaterBodyDetailPage({
   params,
@@ -33,10 +32,23 @@ export default async function WaterBodyDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const wb = WATER_BODIES.find((item) => item.slug === slug);
+  const wb = await getWaterBodyBySlug(slug);
   if (!wb) notFound();
 
-  const relatedAlert = ALERTS.find((a) => a.waterBodySlug === wb.slug);
+  const [alerts, reports] = await Promise.all([
+    listAlerts({ waterBodyId: wb.id, limit: 3 }),
+    listPublishedReports(),
+  ]);
+
+  const relatedAlert = alerts[0];
+  const [complianceChecks, remediationSteps] = relatedAlert
+    ? await Promise.all([
+        listComplianceChecks(relatedAlert.id),
+        getLatestRemediationSteps(relatedAlert.id),
+      ])
+    : [[], []];
+  const latestReport =
+    reports.find((r) => r.waterBodyName === wb.name) ?? reports[0];
 
   return (
     <AppShell>
@@ -75,7 +87,33 @@ export default async function WaterBodyDetailPage({
               </Link>
             </p>
           </div>
-          <FollowModal waterBodyName={wb.name} />
+          <div className="flex flex-wrap items-center gap-2">
+            <FollowModal waterBodyId={wb.id} waterBodyName={wb.name} />
+            <DownloadLakeReportButton
+              slug={wb.slug}
+              range="30d"
+              label="Download PDF"
+              variant="secondary"
+            />
+            <Link
+              href="/analytics"
+              className="inline-flex h-[42px] items-center justify-center rounded-lg border border-border-strong bg-bg-surface px-4 text-sm font-medium text-text-primary hover:bg-bg-subtle transition-colors"
+            >
+              Compare in Analytics
+            </Link>
+            <Link
+              href="/sensors"
+              className="inline-flex h-[42px] items-center justify-center rounded-lg border border-border-strong bg-bg-surface px-4 text-sm font-medium text-text-primary hover:bg-bg-subtle transition-colors"
+            >
+              Sensor status
+            </Link>
+            <Link
+              href="/report-issue"
+              className="inline-flex h-[42px] items-center justify-center rounded-lg border border-border-strong bg-bg-surface px-4 text-sm font-medium text-text-primary hover:bg-bg-subtle transition-colors"
+            >
+              Report an issue
+            </Link>
+          </div>
         </header>
 
         {/* Readings + Alert */}
@@ -84,13 +122,13 @@ export default async function WaterBodyDetailPage({
             <h2 className="font-display text-2xl font-semibold text-text-primary">
               Latest readings
             </h2>
-            <div className="grid gap-4 sm:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {wb.readings.map((reading) => (
                 <ReadingCard key={reading.parameter} reading={reading} />
               ))}
-              <div className="rounded-lg border border-border-default bg-bg-surface p-4 flex flex-col justify-between">
-                <div className="text-xs font-medium text-text-secondary">
-                  Tier-1 ML · WQI &amp; Anomaly
+              <div className="rounded-lg border border-border-default bg-bg-surface p-6">
+                <div className="text-xs font-medium uppercase tracking-[0.5px] text-text-secondary">
+                  WQI &amp; Anomaly Status
                 </div>
                 <div className="mt-1 font-mono text-[28px] font-bold leading-[1.2] text-text-primary">
                   {wb.wqi}
@@ -99,7 +137,9 @@ export default async function WaterBodyDetailPage({
                   </span>
                 </div>
                 <div className="mt-2 font-mono text-xs text-text-link">
-                  Isolation Forest: Normal (0.14)
+                  {relatedAlert?.mlAnomaly
+                    ? `${relatedAlert.mlAnomaly.model}: ${relatedAlert.mlAnomaly.score}`
+                    : "Isolation Forest: Normal"}
                 </div>
               </div>
             </div>
@@ -107,8 +147,12 @@ export default async function WaterBodyDetailPage({
               <div className="space-y-4">
                 <AlertCard alert={relatedAlert} />
                 <div className="grid gap-6 lg:grid-cols-2">
-                  <StandardsComplianceCard checks={COMPLIANCE_CHECKS} />
-                  <RemediationPlanPanel steps={REMEDIATION_PLAN} />
+                  {complianceChecks.length > 0 && (
+                    <StandardsComplianceCard checks={complianceChecks} />
+                  )}
+                  {remediationSteps.length > 0 && (
+                    <RemediationPlanPanel steps={remediationSteps} />
+                  )}
                 </div>
               </div>
             )}
@@ -118,7 +162,7 @@ export default async function WaterBodyDetailPage({
         {/* Trends + Satellite */}
         <section className="grid gap-6 lg:grid-cols-3">
           <div className="min-w-0 lg:col-span-2">
-            <ChartCard title="Trends" />
+            <ChartCard title="Trends" waterBodySlug={wb.slug} />
           </div>
 
           <div className="min-w-0 rounded-lg border border-border-default bg-bg-surface p-6 space-y-4">
@@ -165,34 +209,34 @@ export default async function WaterBodyDetailPage({
             <h2 className="font-display text-xl font-semibold text-text-primary">
               Health timeline
             </h2>
+            {alerts.length > 0 ? (
+              alerts.map((a) => (
+                <ListRow
+                  key={a.id}
+                  title={a.title}
+                  description={a.timestamp}
+                />
+              ))
+            ) : (
+              <ListRow
+                title="No recent anomaly alerts"
+                description={wb.updatedAt}
+              />
+            )}
             <ListRow
-              title="Possible anomaly: turbidity above normal range"
-              description="Today, 09:42"
-            />
-            <ListRow
-              title="Sensor node reconnected"
-              description="Yesterday"
-            />
-            <ListRow
-              title="New Sentinel-2 observation processed"
-              description="12 Dec"
+              title="Latest Sentinel-2 observation processed"
+              description={wb.satellite.acquiredAt}
             />
           </div>
 
-          <div className="min-w-0 space-y-4">
-            <div className="flex items-center justify-between">
+          {latestReport && (
+            <div className="min-w-0 space-y-4">
               <h2 className="font-display text-xl font-semibold text-text-primary">
                 Latest report
               </h2>
-              <Link
-                href="/reports"
-                className="text-sm font-medium text-text-link hover:underline"
-              >
-                All reports
-              </Link>
+              <ReportCard report={latestReport} />
             </div>
-            <ReportCard report={REPORTS[0]} />
-          </div>
+          )}
         </section>
       </div>
     </AppShell>

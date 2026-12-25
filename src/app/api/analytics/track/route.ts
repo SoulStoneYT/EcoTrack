@@ -3,7 +3,7 @@ import { recordPageView, type TrackEventInput } from "@/backend/services/analyti
 
 /**
  * POST /api/analytics/track
- * Records a page view event with route, viewport category, and active theme.
+ * Persists a privacy-first page view event into Supabase `public.page_views`.
  */
 export async function POST(req: Request) {
   try {
@@ -11,11 +11,14 @@ export async function POST(req: Request) {
     if (!body.route || typeof body.route !== "string") {
       return NextResponse.json({ error: "Missing route" }, { status: 400 });
     }
-    const result = recordPageView({
+    const result = await recordPageView({
       route: body.route,
       viewport: body.viewport ?? "desktop",
       theme: body.theme ?? "light",
     });
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: 500 });
+    }
     return NextResponse.json(result);
   } catch {
     return NextResponse.json({ error: "Invalid payload" }, { status: 400 });

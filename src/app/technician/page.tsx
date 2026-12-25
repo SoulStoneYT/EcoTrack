@@ -1,16 +1,17 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   AppShell,
   Button,
   ESP32NodeCard,
   FilterChip,
   FormField,
-  ListRow,
   StatusBadge,
 } from "@/frontend/components";
-import { ESP32_NODES } from "@/frontend/data/mock-ecotrack";
+import { useUserRole } from "@/frontend/context/RoleContext";
+import type { Esp32Node } from "@/frontend/data/mock-ecotrack";
 
 const CHECKS = [
   "TDS 1413 µS/cm",
@@ -19,24 +20,111 @@ const CHECKS = [
 ] as const;
 
 export default function TechnicianPage() {
+  const { role, profile, loading: authLoading } = useUserRole();
+  const [nodes, setNodes] = React.useState<Esp32Node[]>([]);
   const [nodeIdInput, setNodeIdInput] = React.useState("esp32-powai-n02");
-  const [gpsCoords, setGpsCoords] = React.useState("19.1268, 72.9056");
   const [selectedChecks, setSelectedChecks] = React.useState<string[]>([
     "TDS 1413 µS/cm",
     "Turbidity 0 NTU",
   ]);
+  const [gpsLat, setGpsLat] = React.useState("19.1268");
+  const [gpsLng, setGpsLng] = React.useState("72.9056");
+  const [notes, setNotes] = React.useState("");
   const [testResult, setTestResult] = React.useState<string | null>(null);
-  const [logSaved, setLogSaved] = React.useState(false);
+  const [logStatus, setLogStatus] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+
+  const loadNodes = React.useCallback(async () => {
+    try {
+      const res = await fetch("/api/nodes");
+      if (!res.ok) return;
+      const data = (await res.json()) as { items?: Esp32Node[] };
+      const list = data.items ?? [];
+      setNodes(list);
+      if (list[0]) {
+        setGpsLat(String(list[0].coordinates.lat));
+        setGpsLng(String(list[0].coordinates.lng));
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  React.useEffect(() => {
+    void loadNodes();
+  }, [loadNodes]);
 
   const node =
-    ESP32_NODES.find((n) => n.id.toLowerCase() === nodeIdInput.trim().toLowerCase()) ??
-    ESP32_NODES[0];
+    nodes.find((n) => n.id.toLowerCase() === nodeIdInput.trim().toLowerCase()) ??
+    nodes[0];
+
+  React.useEffect(() => {
+    if (!node) return;
+    setGpsLat(String(node.coordinates.lat));
+    setGpsLng(String(node.coordinates.lng));
+  }, [node]);
 
   const toggleCheck = (item: string) => {
     setSelectedChecks((prev) =>
       prev.includes(item) ? prev.filter((x) => x !== item) : [...prev, item]
     );
   };
+
+  const handlePing = async () => {
+    if (!node) return;
+    setBusy(true);
+    setTestResult(null);
+    try {
+      const res = await fetch(`/api/nodes/${encodeURIComponent(node.id)}/ping`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setTestResult(data.error ?? "Connection test failed.");
+        return;
+      }
+      setTestResult(
+        `Heartbeat ${data.status.toUpperCase()} · ${data.nodeId} last seen ${data.lastSeen} (${data.rssiDbm} dBm, ${data.batteryVolts}V, ${data.bufferedQueue} queued)`
+      );
+    } catch {
+      setTestResult("Network error running connection test.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveLog = async () => {
+    if (!node) return;
+    setBusy(true);
+    setLogStatus(null);
+    try {
+      const res = await fetch("/api/maintenance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nodeId: node.id,
+          checks: selectedChecks,
+          gpsLat: Number(gpsLat),
+          gpsLng: Number(gpsLng),
+          notes,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setLogStatus(data.error ?? "Could not save maintenance log.");
+        return;
+      }
+      setNotes("");
+      setLogStatus(`Maintenance log saved for ${node.id} & recorded in audit trail.`);
+      await loadNodes();
+    } catch {
+      setLogStatus("Network error while saving log.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const isStaff = profile && (role === "Technician" || role === "Admin");
 
   return (
     <AppShell>
@@ -50,7 +138,22 @@ export default function TechnicianPage() {
           </p>
         </div>
 
-        {/* Lookup */}
+        {!authLoading && !isStaff && (
+          <div className="rounded-lg border border-status-warning-fg bg-status-warning-bg p-5 space-y-3">
+            <StatusBadge status="warning" label="Technician or Admin role required" />
+            <p className="text-sm text-text-primary">
+              You can preview node telemetry below, but saving maintenance logs or
+              running ping tests requires a Technician or Admin account.
+            </p>
+            <Link
+              href="/account?next=/technician"
+              className="inline-flex h-[38px] items-center justify-center rounded-lg bg-bg-brand px-4 text-xs font-medium text-text-on-brand hover:bg-bg-brand-strong transition-colors"
+            >
+              Sign in as staff
+            </Link>
+          </div>
+        )}
+
         <div className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-4">
           <FormField
             id="tech-node-id"
@@ -58,28 +161,30 @@ export default function TechnicianPage() {
             value={nodeIdInput}
             onChange={(e) => setNodeIdInput(e.target.value)}
             placeholder="esp32-powai-n02"
+            list="tech-nodes-list"
           />
+          <datalist id="tech-nodes-list">
+            {nodes.map((n) => (
+              <option key={n.id} value={n.id} />
+            ))}
+          </datalist>
           <Button
             variant="secondary"
             fullWidth
-            onClick={() => setNodeIdInput("esp32-powai-n02")}
+            onClick={() => setNodeIdInput(nodes[0]?.id ?? "esp32-powai-n02")}
           >
-            Scan QR code
+            Select active node
           </Button>
         </div>
 
-        {/* Live Node Telemetry */}
-        <ESP32NodeCard node={node} />
+        {node && <ESP32NodeCard node={node} />}
 
         <div className="space-y-2">
           <Button
             variant="primary"
             fullWidth
-            onClick={() =>
-              setTestResult(
-                `Ping OK · ${node.id} responded in 42ms (${node.rssiDbm} dBm)`
-              )
-            }
+            disabled={busy || !node || !isStaff}
+            onClick={() => void handlePing()}
           >
             Run connection test
           </Button>
@@ -90,24 +195,32 @@ export default function TechnicianPage() {
           )}
         </div>
 
-        {/* Calibration & Maintenance Log */}
         <div className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-4">
           <div>
             <h2 className="font-display text-xl font-semibold text-text-primary">
               Location &amp; Calibration
             </h2>
             <p className="mt-1 font-mono text-xs text-text-secondary">
-              Sampling interval: {node.samplingInterval} · GPS cached ({gpsCoords})
+              Sampling interval: {node?.samplingInterval ?? "—"}
             </p>
           </div>
 
-          <FormField
-            id="tech-gps"
-            label="Update On-Site GPS (Lat, Lng)"
-            value={gpsCoords}
-            onChange={(e) => setGpsCoords(e.target.value)}
-            helperText="Auto-synced with Admin Device Registry when online."
-          />
+          <div className="grid grid-cols-2 gap-3">
+            <FormField
+              id="tech-lat"
+              label="GPS Latitude"
+              value={gpsLat}
+              onChange={(e) => setGpsLat(e.target.value)}
+              className="font-mono"
+            />
+            <FormField
+              id="tech-lng"
+              label="GPS Longitude"
+              value={gpsLng}
+              onChange={(e) => setGpsLng(e.target.value)}
+              className="font-mono"
+            />
+          </div>
 
           <div className="flex flex-wrap gap-2">
             {CHECKS.map((item) => (
@@ -121,35 +234,28 @@ export default function TechnicianPage() {
             ))}
           </div>
 
+          <FormField
+            id="tech-notes"
+            label="Field notes (optional)"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Cleaned biofouling on turbidity lens..."
+          />
+
           <Button
             variant="primary"
             fullWidth
-            onClick={() => setLogSaved(true)}
+            disabled={busy || !node || !isStaff}
+            onClick={() => void handleSaveLog()}
           >
-            Save maintenance log
+            {busy ? "Saving..." : "Save maintenance log"}
           </Button>
-          {logSaved && (
-            <p role="status" className="text-sm font-medium text-text-link">
-              Maintenance log saved for {node.id} (queued for sync if offline).
+
+          {logStatus && (
+            <p role="status" className="text-xs font-medium text-text-link">
+              {logStatus}
             </p>
           )}
-        </div>
-
-        {/* Calibration Schedule */}
-        <div className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-2">
-          <h2 className="font-display text-lg font-semibold text-text-primary">
-            Calibration &amp; cleaning schedule
-          </h2>
-          <ListRow
-            title="TDS probe 1413 µS/cm"
-            description="Last calibrated 12 Dec"
-            trailing={<StatusBadge status="good" label="Current" />}
-          />
-          <ListRow
-            title="Optical turbidity wiper"
-            description="Due in 4 days"
-            trailing={<StatusBadge status="warning" label="Due soon" />}
-          />
         </div>
       </div>
     </AppShell>

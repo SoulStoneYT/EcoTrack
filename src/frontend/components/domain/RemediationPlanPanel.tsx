@@ -8,17 +8,122 @@ import { StatusBadge } from "@/frontend/components/ui/StatusBadge";
 export function RemediationPlanPanel({
   steps,
   showAdminActions = false,
+  planId,
+  initialStatus,
+  generatedBy = "Tier-2 AI · CPCB / WHO Mapped",
 }: {
   steps: RemediationStep[];
   showAdminActions?: boolean;
+  planId?: string | null;
+  initialStatus?: string;
+  generatedBy?: string;
 }) {
-  const [actionStatus, setActionStatus] = React.useState<string | null>(null);
+  const [actionStatus, setActionStatus] = React.useState<string | null>(
+    initialStatus && initialStatus !== "draft"
+      ? `Plan status: ${initialStatus}.`
+      : null
+  );
+  const [busy, setBusy] = React.useState(false);
+
+  React.useEffect(() => {
+    setActionStatus(
+      initialStatus && initialStatus !== "draft"
+        ? `Plan status: ${initialStatus}.`
+        : null
+    );
+  }, [planId, initialStatus]);
+
+  const runAction = async (action: "approve" | "assign") => {
+    if (!planId) {
+      setActionStatus(
+        action === "approve"
+          ? "Remediation plan approved."
+          : "Assigned to Field Tech."
+      );
+      return;
+    }
+    setBusy(true);
+    setActionStatus(null);
+    try {
+      const res = await fetch(
+        `/api/admin/remediation/${encodeURIComponent(planId)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action }),
+        }
+      );
+      const data = (await res.json()) as {
+        error?: string;
+        notifiedCount?: number;
+        emailsSent?: number;
+      };
+      if (!res.ok) {
+        setActionStatus(data.error ?? "Action failed.");
+        return;
+      }
+      if (action === "approve") {
+        const followerNote =
+          typeof data.notifiedCount === "number" && data.notifiedCount > 0
+            ? ` Notified ${data.notifiedCount} follower(s) (${data.emailsSent ?? 0} email(s)).`
+            : "";
+        setActionStatus(
+          `Remediation plan approved & logged to audit trail.${followerNote}`
+        );
+      } else {
+        setActionStatus("Assigned to Field Tech & logged to audit trail.");
+      }
+    } catch {
+      setActionStatus("Network error while updating plan.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleExportPdf = async () => {
+    const { jsPDF } = await import("jspdf");
+    const autoTable = (await import("jspdf-autotable")).default;
+    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+
+    doc.setFillColor(15, 23, 42);
+    doc.rect(0, 0, 210, 28, "F");
+    doc.setFillColor(13, 148, 136);
+    doc.rect(0, 28, 210, 2, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(14);
+    doc.setTextColor(255, 255, 255);
+    doc.text("EcoTrack - Remediation Action Plan", 14, 15);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(203, 213, 225);
+    doc.text(
+      `${planId ? `Plan ID: ${planId}  |  ` : ""}${generatedBy}  |  ${new Date().toLocaleString("en-IN")}`,
+      14,
+      22
+    );
+
+    autoTable(doc, {
+      startY: 38,
+      margin: { left: 14, right: 14 },
+      head: [["#", "Priority", "Assignee", "Recommended Action"]],
+      body: steps.map((s) => [String(s.step), s.priority, s.assignee, s.action]),
+      styles: { fontSize: 9, cellPadding: 3, textColor: [30, 41, 59] },
+      headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255] },
+      columnStyles: {
+        0: { cellWidth: 10 },
+        1: { cellWidth: 32 },
+        2: { cellWidth: 26 },
+      },
+    });
+
+    doc.save(`ecotrack-remediation-${planId ?? "plan"}.pdf`);
+  };
 
   return (
-    <section className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-4">
+    <section className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-4 print:border-0 print:p-0">
       <div className="space-y-1">
         <div className="text-[11px] font-medium uppercase tracking-[0.5px] text-text-link">
-          Tier-2 AI · CPCB / WHO Mapped
+          {generatedBy}
         </div>
         <h3 className="font-display text-lg font-semibold text-text-primary">
           Automated Remediation Action Plan
@@ -54,28 +159,28 @@ export function RemediationPlanPanel({
       </ol>
 
       {showAdminActions && (
-        <div className="space-y-2 pt-1">
+        <div className="space-y-2 pt-1 print:hidden">
           <div className="flex flex-wrap gap-2">
             <Button
               variant="primary"
               size="sm"
-              onClick={() => setActionStatus("Remediation plan approved.")}
+              disabled={busy}
+              onClick={() => void runAction("approve")}
             >
               Approve Plan
             </Button>
             <Button
               variant="secondary"
               size="sm"
-              onClick={() =>
-                setActionStatus("Assigned to Field Tech (esp32-powai-n02).")
-              }
+              disabled={busy}
+              onClick={() => void runAction("assign")}
             >
               Assign to Technician
             </Button>
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setActionStatus("Exported remediation PDF.")}
+              onClick={() => void handleExportPdf()}
             >
               Export PDF
             </Button>

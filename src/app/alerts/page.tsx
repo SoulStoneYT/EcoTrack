@@ -11,10 +11,41 @@ import {
   StandardsComplianceCard,
   StatusBadge,
 } from "@/frontend/components";
-import { ALERTS, COMPLIANCE_CHECKS, REMEDIATION_PLAN } from "@/frontend/data/mock-ecotrack";
+import type {
+  AlertItem,
+  ComplianceCheck,
+  RemediationStep,
+} from "@/frontend/data/mock-ecotrack";
 
 export default function AlertsPage() {
   const [filter, setFilter] = React.useState<"all" | "unread" | "recovery">("all");
+  const [alerts, setAlerts] = React.useState<AlertItem[]>([]);
+  const [checks, setChecks] = React.useState<ComplianceCheck[]>([]);
+  const [plan, setPlan] = React.useState<RemediationStep[]>([]);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    let active = true;
+    fetch("/api/alerts")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        setAlerts((data.alerts ?? []) as AlertItem[]);
+        setChecks((data.complianceChecks ?? []) as ComplianceCheck[]);
+        setPlan((data.remediationPlan ?? []) as RemediationStep[]);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const unreadCount = alerts.filter((a) => a.unread).length;
+  const visibleAlerts =
+    filter === "unread" ? alerts.filter((a) => a.unread) : alerts;
 
   return (
     <AppShell>
@@ -36,36 +67,55 @@ export default function AlertsPage() {
           </Link>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div
+          className="flex flex-wrap gap-2"
+          role="group"
+          aria-label="Filter alerts"
+        >
           <FilterChip active={filter === "all"} onClick={() => setFilter("all")}>
             All
           </FilterChip>
           <FilterChip active={filter === "unread"} onClick={() => setFilter("unread")}>
-            Unread ({ALERTS.length})
+            Unread ({unreadCount})
           </FilterChip>
           <FilterChip active={filter === "recovery"} onClick={() => setFilter("recovery")}>
             Recovery
           </FilterChip>
         </div>
 
-        {filter !== "recovery" && (
-          <div className="space-y-4">
-            {ALERTS.map((alert) => (
-              <AlertCard key={alert.id} alert={alert} />
-            ))}
-            <StandardsComplianceCard checks={COMPLIANCE_CHECKS} />
-            <RemediationPlanPanel steps={REMEDIATION_PLAN} />
+        {loading ? (
+          <div className="rounded-lg border border-border-default bg-bg-surface p-6 text-sm text-text-secondary">
+            Loading alerts...
           </div>
-        )}
+        ) : (
+          <>
+            {filter !== "recovery" && (
+              <div className="space-y-4">
+                {visibleAlerts.map((alert) => (
+                  <AlertCard key={alert.id} alert={alert} />
+                ))}
+                {visibleAlerts.length === 0 && (
+                  <div className="rounded-lg border border-border-default bg-bg-surface p-6 text-sm text-text-secondary">
+                    No active alerts matching this filter.
+                  </div>
+                )}
+                {checks.length > 0 && (
+                  <StandardsComplianceCard checks={checks} />
+                )}
+                {plan.length > 0 && <RemediationPlanPanel steps={plan} />}
+              </div>
+            )}
 
-        {filter !== "unread" && (
-          <div className="rounded-lg border border-border-default bg-bg-surface">
-            <ListRow
-              title="Sensor node esp32-powai-n02 reconnected"
-              description="Yesterday, 18:10 · Powai Lake"
-              trailing={<StatusBadge status="good" label="Recovery" />}
-            />
-          </div>
+            {filter !== "unread" && (
+              <div className="rounded-lg border border-border-default bg-bg-surface">
+                <ListRow
+                  title="Sensor node esp32-powai-n02 reconnected"
+                  description="Yesterday, 18:10 · Powai Lake"
+                  trailing={<StatusBadge status="good" label="Recovery" />}
+                />
+              </div>
+            )}
+          </>
         )}
       </div>
     </AppShell>

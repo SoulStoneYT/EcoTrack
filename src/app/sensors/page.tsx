@@ -1,7 +1,11 @@
 import { AppShell, ESP32NodeCard } from "@/frontend/components";
-import { ESP32_NODES } from "@/frontend/data/mock-ecotrack";
+import { listEsp32Nodes } from "@/backend/services/nodes";
 
-export default function PublicSensorStatusPage() {
+export const instant = false;
+
+export default async function PublicSensorStatusPage() {
+  const nodes = await listEsp32Nodes();
+
   return (
     <AppShell>
       <div className="mx-auto max-w-[1280px] space-y-6 px-4 py-8 md:px-6 xl:px-20">
@@ -16,7 +20,7 @@ export default function PublicSensorStatusPage() {
         </div>
 
         <div className="grid gap-6 md:grid-cols-2">
-          {ESP32_NODES.map((node) => (
+          {nodes.map((node) => (
             <ESP32NodeCard key={node.id} node={node} />
           ))}
         </div>

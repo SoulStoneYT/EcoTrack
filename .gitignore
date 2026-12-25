@@ -8,6 +8,12 @@ node_modules/
 !.yarn/releases
 !.yarn/versions
 
+# Python (ml-service)
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
 # Next.js & build outputs
 .next/
 out/

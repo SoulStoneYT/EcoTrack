@@ -6,16 +6,33 @@ import {
   WaterMap,
 } from "@/frontend/components";
 import { AdminNav } from "@/frontend/components/layout/AdminNav";
-import { ALERTS, WATER_BODIES } from "@/frontend/data/mock-ecotrack";
+import { listAlerts } from "@/backend/services/alerts";
+import { listEsp32Nodes } from "@/backend/services/nodes";
+import { listWaterBodies } from "@/backend/services/waterBodies";
+import { pingMlService } from "@/backend/services/ml";
+import { getTier2Status } from "@/backend/services/genai";
 
 export const instant = false;
 
-export default function AdminOverviewPage() {
+export default async function AdminOverviewPage() {
+  const [waterBodies, nodes, alerts, mlStatus] = await Promise.all([
+    listWaterBodies(),
+    listEsp32Nodes(),
+    listAlerts({ limit: 4 }),
+    pingMlService(),
+  ]);
+  const tier2Status = getTier2Status();
+  const cdseConfigured = Boolean(
+    process.env.CDSE_CLIENT_ID?.trim() && process.env.CDSE_CLIENT_SECRET?.trim()
+  );
+
+  const offlineNodes = nodes.filter((n) => n.status === "offline").length;
+  const openAlerts = alerts.length;
   const kpis = [
-    { value: "98.4%", label: "Ingestion health (24h)" },
-    { value: "2", label: "Offline devices (> 6h)" },
-    { value: "3", label: "Open alerts" },
-    { value: "4", label: "Reports awaiting review" },
+    { value: nodes.length > 0 ? `${Math.round(((nodes.length - offlineNodes) / nodes.length) * 100)}%` : "—", label: "Active nodes online" },
+    { value: String(offlineNodes), label: "Offline devices (> 6h)" },
+    { value: String(openAlerts), label: "Open alerts" },
+    { value: String(waterBodies.length), label: "Monitored water bodies" },
   ];
 
   return (
@@ -51,29 +68,70 @@ export default function AdminOverviewPage() {
               System Surveillance &amp; Queue Status
             </h2>
             <ListRow
-              title="TimescaleDB Ingestion"
-              description="98.4% ingestion health · 0 dropped packets"
+              title="Supabase Postgres Database"
+              description={`${waterBodies.length} water bodies · ${nodes.length} nodes synced`}
               trailing={<StatusBadge status="good" label="Healthy" />}
             />
             <ListRow
               title="Tier-1 ML Worker (WQI + Isolation Forest)"
-              description="Scoring 28 nodes · 0.91 peak anomaly score"
-              trailing={<StatusBadge status="good" label="Active" />}
+              description={
+                mlStatus === "online"
+                  ? "FastAPI connected · WQI & Isolation Forest active"
+                  : mlStatus === "offline"
+                    ? "FastAPI sleeping or unreachable · fallback active"
+                    : "Fallback active · set ML_SERVICE_URL to enable FastAPI"
+              }
+              trailing={
+                <StatusBadge
+                  status={
+                    mlStatus === "online"
+                      ? "good"
+                      : mlStatus === "offline"
+                        ? "warning"
+                        : "info"
+                  }
+                  label={
+                    mlStatus === "online"
+                      ? "Active"
+                      : mlStatus === "offline"
+                        ? "Sleeping"
+                        : "Fallback"
+                  }
+                />
+              }
             />
             <ListRow
               title="Tier-2 GenAI Core (CPCB/WHO + Remediation)"
-              description="4 drafts queued for admin review"
-              trailing={<StatusBadge status="info" label="Ready" />}
+              description={
+                tier2Status === "online"
+                  ? "Gemini API active · deterministic CPCB/WHO limits enforced"
+                  : "Rule-based fallback active · set GEMINI_API_KEY to enable Gemini"
+              }
+              trailing={
+                <StatusBadge
+                  status={tier2Status === "online" ? "good" : "info"}
+                  label={tier2Status === "online" ? "Active" : "Fallback"}
+                />
+              }
             />
             <ListRow
               title="Sentinel-2 Tile Sync"
-              description="Last run 12 min ago · 0 errors"
-              trailing={<StatusBadge status="good" label="Healthy" />}
+              description={
+                cdseConfigured
+                  ? "CDSE credentials configured · daily cron active"
+                  : "Seeded scenes active · set CDSE_CLIENT_ID/SECRET to sync live"
+              }
+              trailing={
+                <StatusBadge
+                  status={cdseConfigured ? "good" : "info"}
+                  label={cdseConfigured ? "Active" : "Seeded"}
+                />
+              }
             />
           </div>
 
           <div className="min-w-0 space-y-4">
-            {ALERTS.map((alert) => (
+            {alerts.slice(0, 2).map((alert) => (
               <AlertCard key={alert.id} alert={alert} />
             ))}
           </div>
@@ -85,13 +143,13 @@ export default function AdminOverviewPage() {
               GIS Probe Deployments &amp; Regional Contamination Hotspots
             </h2>
             <span className="font-mono text-xs text-text-secondary">
-              {WATER_BODIES.length} monitored zones
+              {waterBodies.length} monitored zones
             </span>
           </div>
           <WaterMap
-            waterBodies={WATER_BODIES}
+            waterBodies={waterBodies}
             initialLayer="heatmap"
-            className="h-[300px]"
+            className="h-[400px] md:h-[440px]"
           />
         </section>
       </div>

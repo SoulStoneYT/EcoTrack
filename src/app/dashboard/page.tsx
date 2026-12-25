@@ -1,3 +1,6 @@
+"use client";
+
+import * as React from "react";
 import Link from "next/link";
 import {
   AlertCard,
@@ -5,16 +8,63 @@ import {
   LakeCard,
   ReportCard,
 } from "@/frontend/components";
-import { ALERTS, REPORTS, WATER_BODIES } from "@/frontend/data/mock-ecotrack";
+import { useUserRole } from "@/frontend/context/RoleContext";
+import type {
+  AlertItem,
+  ReportSummary,
+  WaterBody,
+} from "@/frontend/data/mock-ecotrack";
 
 export default function DashboardPage() {
-  const followed = WATER_BODIES.slice(0, 2);
+  const { profile } = useUserRole();
+  const [waterBodies, setWaterBodies] = React.useState<WaterBody[]>([]);
+  const [followedIds, setFollowedIds] = React.useState<string[]>([]);
+  const [alerts, setAlerts] = React.useState<AlertItem[]>([]);
+  const [reports, setReports] = React.useState<ReportSummary[]>([]);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    let active = true;
+    const reqs = [
+      fetch("/api/water-bodies").then((r) => (r.ok ? r.json() : { items: [] })),
+      fetch("/api/alerts?limit=3").then((r) => (r.ok ? r.json() : { alerts: [] })),
+      fetch("/api/reports").then((r) => (r.ok ? r.json() : { items: [] })),
+      profile
+        ? fetch("/api/follows").then((r) => (r.ok ? r.json() : { items: [] }))
+        : Promise.resolve({ items: [] }),
+    ];
+
+    Promise.all(reqs)
+      .then(([wbRes, alertRes, repRes, followRes]) => {
+        if (!active) return;
+        setWaterBodies((wbRes.items ?? []) as WaterBody[]);
+        setAlerts((alertRes.alerts ?? []) as AlertItem[]);
+        setReports((repRes.items ?? []) as ReportSummary[]);
+        setFollowedIds(
+          ((followRes.items ?? []) as { water_body_id: string }[]).map(
+            (f) => f.water_body_id
+          )
+        );
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [profile]);
+
+  const followed =
+    followedIds.length > 0
+      ? waterBodies.filter((wb) => followedIds.includes(wb.id))
+      : waterBodies.slice(0, 2);
 
   return (
     <AppShell>
       <div className="mx-auto max-w-[1280px] px-4 py-8 md:px-6 xl:px-20">
         <div className="grid gap-8 lg:grid-cols-[1fr_400px]">
-          {/* Main Column */}
           <div className="min-w-0 space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <h1 className="font-display text-3xl font-bold text-text-primary">
@@ -30,28 +80,37 @@ export default function DashboardPage() {
 
             <section className="space-y-4">
               <h2 className="font-display text-xl font-semibold text-text-primary">
-                Followed water bodies (sorted by status)
+                {followedIds.length > 0
+                  ? "Followed water bodies"
+                  : "Featured water bodies (follow lakes to personalize)"}
               </h2>
-              <div className="grid gap-6 sm:grid-cols-2">
-                {followed.map((wb, idx) => (
-                  <LakeCard
-                    key={wb.id}
-                    waterBody={wb}
-                    variant={idx === 0 ? "elevated" : "default"}
-                  />
-                ))}
-              </div>
+              {loading ? (
+                <div className="rounded-lg border border-border-default bg-bg-surface p-6 text-sm text-text-secondary">
+                  Loading dashboard...
+                </div>
+              ) : (
+                <div className="grid gap-6 sm:grid-cols-2">
+                  {followed.map((wb, idx) => (
+                    <LakeCard
+                      key={wb.id}
+                      waterBody={wb}
+                      variant={idx === 0 ? "elevated" : "default"}
+                    />
+                  ))}
+                </div>
+              )}
             </section>
 
-            <section className="space-y-4">
-              <h2 className="font-display text-xl font-semibold text-text-primary">
-                Saved reports
-              </h2>
-              <ReportCard report={REPORTS[0]} />
-            </section>
+            {reports[0] && (
+              <section className="space-y-4">
+                <h2 className="font-display text-xl font-semibold text-text-primary">
+                  Saved reports
+                </h2>
+                <ReportCard report={reports[0]} />
+              </section>
+            )}
           </div>
 
-          {/* Right Alerts Panel */}
           <aside className="min-w-0 h-fit rounded-lg border border-border-default bg-bg-surface p-6 space-y-4">
             <div>
               <h2 className="font-display text-2xl font-semibold text-text-primary">
@@ -63,9 +122,12 @@ export default function DashboardPage() {
             </div>
 
             <div className="space-y-3">
-              {ALERTS.map((alert) => (
+              {alerts.map((alert) => (
                 <AlertCard key={alert.id} alert={alert} />
               ))}
+              {!loading && alerts.length === 0 && (
+                <p className="text-sm text-text-secondary">No active alerts.</p>
+              )}
             </div>
 
             <Link

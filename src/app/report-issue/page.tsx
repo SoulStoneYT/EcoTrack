@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { Upload } from "lucide-react";
+import Link from "next/link";
+import { Upload, X } from "lucide-react";
+import { createClient } from "@/backend/supabase/client";
 import {
   AppShell,
   Button,
@@ -9,6 +11,8 @@ import {
   FormField,
   StatusBadge,
 } from "@/frontend/components";
+import { useUserRole } from "@/frontend/context/RoleContext";
+import type { WaterBody } from "@/frontend/data/mock-ecotrack";
 
 const CATEGORIES = [
   "Algae / Odor",
@@ -17,21 +21,135 @@ const CATEGORIES = [
   "Sensor damage",
 ] as const;
 
+const MAX_BYTES = 5 * 1024 * 1024;
+const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
 export default function CommunityReportFormPage() {
+  const { profile, loading: authLoading } = useUserRole();
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const [waterBodies, setWaterBodies] = React.useState<WaterBody[]>([]);
   const [waterBody, setWaterBody] = React.useState("Powai Lake");
   const [category, setCategory] = React.useState<string>(CATEGORIES[0]);
   const [description, setDescription] = React.useState("");
+  const [photoFile, setPhotoFile] = React.useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = React.useState<string | null>(null);
+
+  const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | undefined>();
   const [submitted, setSubmitted] = React.useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  React.useEffect(() => {
+    let active = true;
+    fetch("/api/water-bodies")
+      .then((res) => (res.ok ? res.json() : { items: [] }))
+      .then((data: { items?: WaterBody[] }) => {
+        if (active) setWaterBodies(data.items ?? []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  React.useEffect(() => {
+    return () => {
+      if (photoPreview) URL.revokeObjectURL(photoPreview);
+    };
+  }, [photoPreview]);
+
+  const handleSelectFile = (file: File | undefined) => {
+    if (!file) return;
+    if (!ALLOWED_TYPES.has(file.type)) {
+      setError("Please attach a JPEG, PNG, or WebP image.");
+      return;
+    }
+    if (file.size > MAX_BYTES) {
+      setError("Image must be 5 MB or smaller.");
+      return;
+    }
+    setError(undefined);
+    if (photoPreview) URL.revokeObjectURL(photoPreview);
+    setPhotoFile(file);
+    setPhotoPreview(URL.createObjectURL(file));
+  };
+
+  const clearPhoto = () => {
+    if (photoPreview) URL.revokeObjectURL(photoPreview);
+    setPhotoFile(null);
+    setPhotoPreview(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!profile) {
+      setError("Please sign in before submitting an observation.");
+      return;
+    }
     if (!description.trim()) {
       setError("Please describe what you observed.");
       return;
     }
+
     setError(undefined);
-    setSubmitted(true);
+    setSubmitting(true);
+
+    try {
+      let photoUrl: string | null = null;
+
+      if (photoFile) {
+        const supabase = createClient();
+        const safeName = photoFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const path = `${profile.id}/${Date.now()}-${safeName}`;
+        const { error: uploadError } = await supabase.storage
+          .from("community-photos")
+          .upload(path, photoFile, {
+            cacheControl: "3600",
+            upsert: false,
+            contentType: photoFile.type,
+          });
+
+        if (uploadError) {
+          setError(`Photo upload failed: ${uploadError.message}`);
+          return;
+        }
+
+        const { data: pub } = supabase.storage
+          .from("community-photos")
+          .getPublicUrl(path);
+        photoUrl = pub.publicUrl;
+      }
+
+      const matched = waterBodies.find(
+        (wb) => wb.name.toLowerCase() === waterBody.trim().toLowerCase()
+      );
+
+      const res = await fetch("/api/community-reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          waterBodyId: matched?.id ?? null,
+          locationLabel: waterBody.trim(),
+          category,
+          description: description.trim(),
+          photoUrl,
+        }),
+      });
+
+      if (!res.ok) {
+        const data = (await res.json()) as { error?: string };
+        setError(data.error ?? "Could not submit observation.");
+        return;
+      }
+
+      setSubmitted(true);
+      clearPhoto();
+    } catch {
+      setError("Network error while submitting report.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -46,7 +164,20 @@ export default function CommunityReportFormPage() {
           </p>
         </div>
 
-        {submitted ? (
+        {!authLoading && !profile ? (
+          <div className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-4">
+            <p className="text-sm text-text-secondary">
+              Sign in with your EcoTrack account to submit observations and attach
+              photos stored securely in Supabase Storage.
+            </p>
+            <Link
+              href="/account?next=/report-issue"
+              className="inline-flex h-[42px] items-center justify-center rounded-lg bg-bg-brand px-5 text-sm font-medium text-text-on-brand hover:bg-bg-brand-strong transition-colors"
+            >
+              Sign in to report
+            </Link>
+          </div>
+        ) : submitted ? (
           <div className="rounded-lg border border-status-good-fg bg-status-good-bg p-6 space-y-3">
             <StatusBadge status="good" label="Submitted for review" />
             <h2 className="font-display text-xl font-semibold text-text-primary">
@@ -76,13 +207,27 @@ export default function CommunityReportFormPage() {
               label="Water body / Location"
               value={waterBody}
               onChange={(e) => setWaterBody(e.target.value)}
+              list="known-water-bodies"
+              required
             />
+            <datalist id="known-water-bodies">
+              {waterBodies.map((wb) => (
+                <option key={wb.id} value={wb.name} />
+              ))}
+            </datalist>
 
             <div className="space-y-2">
-              <span className="block text-sm font-medium text-text-primary">
+              <span
+                id="report-category-label"
+                className="block text-sm font-medium text-text-primary"
+              >
                 Category
               </span>
-              <div className="flex flex-wrap gap-2">
+              <div
+                className="flex flex-wrap gap-2"
+                role="group"
+                aria-labelledby="report-category-label"
+              >
                 {CATEGORIES.map((cat) => (
                   <FilterChip
                     key={cat}
@@ -97,12 +242,50 @@ export default function CommunityReportFormPage() {
 
             <div className="space-y-1.5">
               <span className="block text-sm font-medium text-text-primary">
-                Photo (optional)
+                Photo (optional · JPEG, PNG, WebP · max 5 MB)
               </span>
-              <div className="flex h-28 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border-strong bg-bg-page text-sm text-text-secondary">
-                <Upload className="h-5 w-5" aria-hidden />
-                <span>Tap or drag photo to attach</span>
-              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="sr-only"
+                onChange={(e) => handleSelectFile(e.target.files?.[0])}
+              />
+              {photoPreview ? (
+                <div className="relative overflow-hidden rounded-lg border border-border-default bg-bg-page p-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={photoPreview}
+                    alt="Selected observation preview"
+                    className="max-h-56 w-full rounded-md object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={clearPhoto}
+                    aria-label="Remove selected photo"
+                    className="absolute right-4 top-4 rounded-full bg-bg-brand/85 p-1.5 text-white hover:bg-bg-brand cursor-pointer"
+                  >
+                    <X className="h-4 w-4" aria-hidden />
+                  </button>
+                  <p className="mt-2 px-1 text-xs text-text-secondary">
+                    {photoFile?.name} ({((photoFile?.size ?? 0) / 1024).toFixed(0)} KB)
+                  </p>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    handleSelectFile(e.dataTransfer.files?.[0]);
+                  }}
+                  className="flex h-28 w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border-strong bg-bg-page text-sm text-text-secondary hover:border-text-primary hover:text-text-primary transition-colors cursor-pointer"
+                >
+                  <Upload className="h-5 w-5" aria-hidden />
+                  <span>Click or drag photo to attach</span>
+                </button>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -133,8 +316,8 @@ export default function CommunityReportFormPage() {
               )}
             </div>
 
-            <Button type="submit" variant="primary" fullWidth>
-              Submit observation
+            <Button type="submit" variant="primary" fullWidth disabled={submitting}>
+              {submitting ? "Uploading & submitting..." : "Submit observation"}
             </Button>
           </form>
         )}

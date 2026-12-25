@@ -53,15 +53,9 @@ export default function LeafletWaterMap({
 
     L.control.zoom({ position: "topright" }).addTo(map);
 
-    const tile = L.tileLayer(TILE_URLS.osm.url, {
-      attribution: TILE_URLS.osm.attribution,
-      maxZoom: 18,
-    }).addTo(map);
-
     const markersGroup = L.layerGroup().addTo(map);
 
     mapRef.current = map;
-    tileLayerRef.current = tile;
     markersGroupRef.current = markersGroup;
 
     return () => {
@@ -111,7 +105,7 @@ export default function LeafletWaterMap({
             ? "#A16207"
             : wb.status === "critical"
               ? "#B91C1C"
-              : "#64748B";
+              : "#475569";
 
       const readingText = wb.readings[0]
         ? `${wb.readings[0].value} ${wb.readings[0].unit}`
@@ -178,5 +172,5 @@ export default function LeafletWaterMap({
     }
   }, [waterBodies, selectedId, layerMode, onSelect]);
 
-  return <div ref={containerRef} className="h-full w-full min-h-[260px]" />;
+  return <div ref={containerRef} className="h-full w-full min-h-[220px]" />;
 }

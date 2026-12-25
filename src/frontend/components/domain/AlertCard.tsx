@@ -1,4 +1,5 @@
 import * as React from "react";
+import Link from "next/link";
 import type { AlertItem } from "@/frontend/data/mock-ecotrack";
 
 export function AlertCard({ alert }: { alert: AlertItem }) {
@@ -41,7 +42,17 @@ export function AlertCard({ alert }: { alert: AlertItem }) {
         </p>
       )}
       <p className="text-xs font-medium text-text-secondary">
-        {alert.timestamp} · {alert.waterBodyName}
+        {alert.timestamp} ·{" "}
+        {alert.waterBodySlug ? (
+          <Link
+            href={`/water-bodies/${alert.waterBodySlug}`}
+            className="text-text-primary underline decoration-current/40 underline-offset-2 hover:text-text-link transition-colors"
+          >
+            {alert.waterBodyName}
+          </Link>
+        ) : (
+          <span>{alert.waterBodyName}</span>
+        )}
       </p>
     </article>
   );

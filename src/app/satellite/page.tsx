@@ -1,20 +1,22 @@
 "use client";
 
 import * as React from "react";
-import { AppShell, FilterChip, SourceTag, WQIBadge } from "@/frontend/components";
-import { WATER_BODIES } from "@/frontend/data/mock-ecotrack";
+import { RefreshCw } from "lucide-react";
+import {
+  AppShell,
+  Button,
+  FilterChip,
+  SourceTag,
+  WQIBadge,
+} from "@/frontend/components";
+import { useUserRole } from "@/frontend/context/RoleContext";
+import type { SatellitePassSummary } from "@/backend/services/satellite";
 
 type SatLayer =
   | "NDWI"
   | "NDTI (Turbidity)"
   | "NDCI (Chlorophyll)"
   | "True Color";
-
-const PASS_DATES = [
-  { date: "12 Dec 2026", cloudPct: 8 },
-  { date: "07 Dec 2026", cloudPct: 14 },
-  { date: "02 Dec 2026", cloudPct: 5 },
-] as const;
 
 const LAYER_LEGENDS: Record<
   SatLayer,
@@ -51,12 +53,74 @@ const LAYER_LEGENDS: Record<
 };
 
 export default function SatellitePage() {
+  const { role } = useUserRole();
   const [layer, setLayer] = React.useState<SatLayer>("NDCI (Chlorophyll)");
-  const [passDate, setPassDate] = React.useState<string>(PASS_DATES[0].date);
+  const [passes, setPasses] = React.useState<SatellitePassSummary[]>([]);
+  const [passDateIso, setPassDateIso] = React.useState<string>("");
+  const [selectedWbId, setSelectedWbId] = React.useState<string>("");
+  const [loading, setLoading] = React.useState(true);
+  const [syncing, setSyncing] = React.useState(false);
+  const [syncMsg, setSyncMsg] = React.useState<string | null>(null);
+
+  const loadPasses = React.useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/satellite");
+      if (!res.ok) return;
+      const data = (await res.json()) as { passes?: SatellitePassSummary[] };
+      const list = data.passes ?? [];
+      setPasses(list);
+      if (list[0]) {
+        setPassDateIso((prev) => prev || list[0].dateIso);
+        setSelectedWbId(
+          (prev) => prev || list[0].observations[0]?.waterBodyId || ""
+        );
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    void loadPasses();
+  }, [loadPasses]);
 
   const activePass =
-    PASS_DATES.find((p) => p.date === passDate) ?? PASS_DATES[0];
+    passes.find((p) => p.dateIso === passDateIso) ?? passes[0];
+  const activeObs =
+    activePass?.observations.find((o) => o.waterBodyId === selectedWbId) ??
+    activePass?.observations[0];
+
+  const activeImageUrl = activeObs
+    ? layer === "NDWI"
+      ? activeObs.ndwiLayerUrl
+      : layer === "NDTI (Turbidity)"
+        ? activeObs.ndtiLayerUrl
+        : layer === "NDCI (Chlorophyll)"
+          ? activeObs.ndciLayerUrl
+          : activeObs.trueColorUrl
+    : null;
+
   const legend = LAYER_LEGENDS[layer];
+
+  const handleSync = async () => {
+    setSyncing(true);
+    setSyncMsg(null);
+    try {
+      const res = await fetch("/api/cron/satellite-sync", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        setSyncMsg(data.error ?? "Sync failed.");
+        return;
+      }
+      setSyncMsg(`Synced ${data.synced?.length ?? 0} Sentinel-2 scene(s).`);
+      await loadPasses();
+    } catch {
+      setSyncMsg("Network error triggering sync.");
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   return (
     <AppShell>
@@ -71,25 +135,47 @@ export default function SatellitePage() {
               indicators.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Satellite index layer">
-            {(
-              [
-                "NDWI",
-                "NDTI (Turbidity)",
-                "NDCI (Chlorophyll)",
-                "True Color",
-              ] as SatLayer[]
-            ).map((l) => (
-              <FilterChip
-                key={l}
-                active={layer === l}
-                onClick={() => setLayer(l)}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Satellite index layer">
+              {(
+                [
+                  "NDWI",
+                  "NDTI (Turbidity)",
+                  "NDCI (Chlorophyll)",
+                  "True Color",
+                ] as SatLayer[]
+              ).map((l) => (
+                <FilterChip
+                  key={l}
+                  active={layer === l}
+                  onClick={() => setLayer(l)}
+                >
+                  {l}
+                </FilterChip>
+              ))}
+            </div>
+            {role === "Admin" && (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={syncing}
+                onClick={() => void handleSync()}
               >
-                {l}
-              </FilterChip>
-            ))}
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`}
+                  aria-hidden
+                />
+                <span>{syncing ? "Syncing..." : "Sync CDSE"}</span>
+              </Button>
+            )}
           </div>
         </div>
+
+        {syncMsg && (
+          <p role="status" className="rounded-lg bg-bg-subtle px-4 py-2 text-xs font-medium text-text-primary">
+            {syncMsg}
+          </p>
+        )}
 
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="min-w-0 space-y-4 lg:col-span-2">
@@ -97,36 +183,55 @@ export default function SatellitePage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <SourceTag>Sentinel-2 · {layer}</SourceTag>
                 <span className="font-mono text-xs text-text-secondary">
-                  Pass: {activePass.date} · Cloud cover: {activePass.cloudPct}%
+                  {activePass
+                    ? `Pass: ${activePass.dateLabel} · Cloud cover: ${activePass.cloudPct}%`
+                    : loading
+                      ? "Loading passes..."
+                      : "No passes synced yet"}
                 </span>
               </div>
 
-              <div
-                className={`flex h-[320px] items-center justify-center rounded-lg ${legend.tint} transition-colors`}
-              >
-                <span className="rounded-lg bg-bg-surface/95 px-4 py-2 text-sm font-medium text-text-primary shadow-sm">
-                  Powai Lake · {layer} ({activePass.date})
-                </span>
-              </div>
+              {activeImageUrl ? (
+                <div className="overflow-hidden rounded-lg border border-border-default bg-bg-surface">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={activeImageUrl}
+                    alt={`${activeObs?.waterBodyName ?? "Water body"} ${layer} Sentinel-2 overlay`}
+                    className="h-[320px] w-full object-cover"
+                  />
+                </div>
+              ) : (
+                <div
+                  className={`flex h-[320px] items-center justify-center rounded-lg ${legend.tint} transition-colors`}
+                >
+                  <span className="rounded-lg bg-bg-surface/95 px-4 py-2 text-sm font-medium text-text-primary shadow-sm">
+                    {activePass
+                      ? `${activeObs?.waterBodyName ?? "Powai Lake"} · ${layer} (${activePass.dateLabel})`
+                      : loading
+                        ? "Loading Sentinel-2 preview..."
+                        : "No imagery synced yet"}
+                  </span>
+                </div>
+              )}
 
-              {/* Satellite Pass Timeline */}
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <span className="mr-1 text-xs font-medium text-text-secondary">
-                  Satellite Pass:
-                </span>
-                {PASS_DATES.map((p) => (
-                  <FilterChip
-                    key={p.date}
-                    active={passDate === p.date}
-                    onClick={() => setPassDate(p.date)}
-                  >
-                    {p.date}
-                  </FilterChip>
-                ))}
-              </div>
+              {passes.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <span className="mr-1 text-xs font-medium text-text-secondary">
+                    Satellite Pass:
+                  </span>
+                  {passes.map((p) => (
+                    <FilterChip
+                      key={p.dateIso}
+                      active={p.dateIso === activePass?.dateIso}
+                      onClick={() => setPassDateIso(p.dateIso)}
+                    >
+                      {p.dateLabel}
+                    </FilterChip>
+                  ))}
+                </div>
+              )}
             </div>
 
-            {/* Color Scale Legend */}
             <div className="rounded-lg border border-border-default bg-bg-surface p-4 space-y-2">
               <div className="text-xs font-medium text-text-primary">
                 {legend.label}
@@ -143,30 +248,58 @@ export default function SatellitePage() {
           </div>
 
           <div className="min-w-0 space-y-4">
-            {WATER_BODIES.map((wb) => (
-              <div
-                key={wb.id}
-                className="rounded-lg border border-border-default bg-bg-surface p-5 space-y-2.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="font-display text-base font-semibold text-text-primary">
-                    {wb.name}
+            {(activePass?.observations ?? []).map((obs) => {
+              const isSelected = obs.waterBodyId === activeObs?.waterBodyId;
+              const metricVal =
+                layer === "NDWI"
+                  ? obs.ndwiMean
+                  : layer === "NDTI (Turbidity)"
+                    ? obs.ndtiMean
+                    : layer === "NDCI (Chlorophyll)"
+                      ? obs.ndciMean
+                      : null;
+
+              return (
+                <button
+                  key={obs.sceneId}
+                  type="button"
+                  onClick={() => setSelectedWbId(obs.waterBodyId)}
+                  aria-pressed={isSelected}
+                  className={[
+                    "w-full rounded-lg bg-bg-surface p-5 text-left space-y-2.5 transition-colors cursor-pointer",
+                    isSelected
+                      ? "border-2 border-text-primary"
+                      : "border border-border-default hover:border-border-strong",
+                  ].join(" ")}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-display text-base font-semibold text-text-primary">
+                      {obs.waterBodyName}
+                    </div>
+                    <WQIBadge score={obs.wqi} />
                   </div>
-                  <WQIBadge score={wb.wqi} />
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-text-secondary">Water extent</span>
-                  <span className="font-mono">{wb.satellite.waterExtentHa}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-text-secondary">Cloud cover</span>
-                  <span className="font-mono">{activePass.cloudPct}%</span>
-                </div>
-              </div>
-            ))}
+                  <div className="flex justify-between text-sm">
+                    <span className="text-text-secondary">Water extent</span>
+                    <span className="font-mono">{obs.waterExtentHa}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-text-secondary">Cloud cover</span>
+                    <span className="font-mono">{obs.cloudCoverPct}%</span>
+                  </div>
+                  {metricVal !== null && (
+                    <div className="flex justify-between text-sm">
+                      <span className="text-text-secondary">{layer.split(" ")[0]} mean</span>
+                      <span className="font-mono text-text-link">
+                        {metricVal.toFixed(3)}
+                      </span>
+                    </div>
+                  )}
+                </button>
+              );
+            })}
             <p className="rounded-lg bg-bg-subtle p-4 text-xs text-text-secondary">
-              Satellite indices (NDWI, NDTI, NDCI) are derived optical
-              indicators, not direct measurements of TDS or turbidity.
+              Satellite indices are derived indicators, not direct measurements
+              of TDS or turbidity.
             </p>
           </div>
         </div>
