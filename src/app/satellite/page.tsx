@@ -71,10 +71,10 @@ export default function SatellitePage() {
       const list = data.passes ?? [];
       setPasses(list);
       if (list[0]) {
-        setPassDateIso((prev) => prev || list[0].dateIso);
-        setSelectedWbId(
-          (prev) => prev || list[0].observations[0]?.waterBodyId || ""
+        setPassDateIso((prev) =>
+          prev && list.some((p) => p.dateIso === prev) ? prev : list[0].dateIso
         );
+        setSelectedWbId((prev) => prev || list[0].observations[0]?.waterBodyId || "");
       }
     } finally {
       setLoading(false);
@@ -113,7 +113,11 @@ export default function SatellitePage() {
         setSyncMsg(data.error ?? "Sync failed.");
         return;
       }
-      setSyncMsg(`Synced ${data.synced?.length ?? 0} Sentinel-2 scene(s).`);
+      setSyncMsg(
+        `Synced ${data.synced?.length ?? 0} Sentinel-2 scene(s)${
+          data.skipped?.length ? `, skipped ${data.skipped.length}` : ""
+        }.`
+      );
       await loadPasses();
     } catch {
       setSyncMsg("Network error triggering sync.");
@@ -181,10 +185,17 @@ export default function SatellitePage() {
           <div className="min-w-0 space-y-4 lg:col-span-2">
             <div className="rounded-lg border border-border-default bg-map-land p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <SourceTag>Sentinel-2 · {layer}</SourceTag>
+                <div className="flex flex-wrap items-center gap-2">
+                  <SourceTag>Sentinel-2 · {layer}</SourceTag>
+                  {activeObs && (
+                    <span className="text-sm font-semibold text-text-primary">
+                      {activeObs.waterBodyName}
+                    </span>
+                  )}
+                </div>
                 <span className="font-mono text-xs text-text-secondary">
-                  {activePass
-                    ? `Pass: ${activePass.dateLabel} · Cloud cover: ${activePass.cloudPct}%`
+                  {activeObs
+                    ? `Pass: ${activeObs.acquiredLabel} · Cloud cover: ${activeObs.cloudCoverPct}%`
                     : loading
                       ? "Loading passes..."
                       : "No passes synced yet"}
@@ -195,22 +206,32 @@ export default function SatellitePage() {
                 <div className="overflow-hidden rounded-lg border border-border-default bg-bg-surface">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
+                    key={`${activeObs?.waterBodyId}-${activeObs?.acquiredDate}-${layer}`}
                     src={activeImageUrl}
                     alt={`${activeObs?.waterBodyName ?? "Water body"} ${layer} Sentinel-2 overlay`}
-                    className="h-[320px] w-full object-cover"
+                    className="h-[340px] w-full object-cover"
                   />
                 </div>
               ) : (
                 <div
-                  className={`flex h-[320px] items-center justify-center rounded-lg ${legend.tint} transition-colors`}
+                  className={`flex h-[340px] items-center justify-center rounded-lg ${legend.tint} transition-colors`}
                 >
                   <span className="rounded-lg bg-bg-surface/95 px-4 py-2 text-sm font-medium text-text-primary shadow-sm">
-                    {activePass
-                      ? `${activeObs?.waterBodyName ?? "Powai Lake"} · ${layer} (${activePass.dateLabel})`
+                    {activeObs
+                      ? `${activeObs.waterBodyName} · ${layer} (${activeObs.acquiredLabel}) — click Sync CDSE to fetch PNG`
                       : loading
                         ? "Loading Sentinel-2 preview..."
                         : "No imagery synced yet"}
                   </span>
+                </div>
+              )}
+
+              {activeObs && (
+                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-text-secondary">
+                  <span>
+                    Center: {activeObs.lat.toFixed(4)}, {activeObs.lng.toFixed(4)}
+                  </span>
+                  <span>Extent: {activeObs.waterExtentHa}</span>
                 </div>
               )}
 
@@ -223,7 +244,12 @@ export default function SatellitePage() {
                     <FilterChip
                       key={p.dateIso}
                       active={p.dateIso === activePass?.dateIso}
-                      onClick={() => setPassDateIso(p.dateIso)}
+                      onClick={() => {
+                        setPassDateIso(p.dateIso);
+                        if (!p.observations.some((o) => o.waterBodyId === selectedWbId)) {
+                          setSelectedWbId(p.observations[0]?.waterBodyId ?? "");
+                        }
+                      }}
                     >
                       {p.dateLabel}
                     </FilterChip>
@@ -247,7 +273,7 @@ export default function SatellitePage() {
             </div>
           </div>
 
-          <div className="min-w-0 space-y-4">
+          <div className="min-w-0 space-y-3">
             {(activePass?.observations ?? []).map((obs) => {
               const isSelected = obs.waterBodyId === activeObs?.waterBodyId;
               const metricVal =
@@ -261,33 +287,44 @@ export default function SatellitePage() {
 
               return (
                 <button
-                  key={obs.sceneId}
+                  key={`${obs.waterBodyId}-${obs.sceneId}-${obs.acquiredDate}`}
                   type="button"
                   onClick={() => setSelectedWbId(obs.waterBodyId)}
                   aria-pressed={isSelected}
                   className={[
-                    "w-full rounded-lg bg-bg-surface p-5 text-left space-y-2.5 transition-colors cursor-pointer",
+                    "w-full rounded-lg bg-bg-surface p-4 text-left space-y-2 transition-colors cursor-pointer",
                     isSelected
                       ? "border-2 border-text-primary"
                       : "border border-border-default hover:border-border-strong",
                   ].join(" ")}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="font-display text-base font-semibold text-text-primary">
-                      {obs.waterBodyName}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-display text-base font-semibold text-text-primary">
+                        {obs.waterBodyName}
+                      </div>
+                      <div className="font-mono text-[11px] text-text-secondary">
+                        {obs.lat.toFixed(4)}, {obs.lng.toFixed(4)} · {obs.acquiredLabel}
+                      </div>
                     </div>
-                    <WQIBadge score={obs.wqi} />
+                    {obs.wqi > 0 ? (
+                      <WQIBadge score={obs.wqi} />
+                    ) : (
+                      <span className="shrink-0 rounded-full bg-bg-subtle px-2.5 py-0.5 text-[11px] font-medium text-text-secondary">
+                        Sat only
+                      </span>
+                    )}
                   </div>
-                  <div className="flex justify-between text-sm">
+                  <div className="flex justify-between text-xs">
                     <span className="text-text-secondary">Water extent</span>
                     <span className="font-mono">{obs.waterExtentHa}</span>
                   </div>
-                  <div className="flex justify-between text-sm">
+                  <div className="flex justify-between text-xs">
                     <span className="text-text-secondary">Cloud cover</span>
                     <span className="font-mono">{obs.cloudCoverPct}%</span>
                   </div>
                   {metricVal !== null && (
-                    <div className="flex justify-between text-sm">
+                    <div className="flex justify-between text-xs">
                       <span className="text-text-secondary">{layer.split(" ")[0]} mean</span>
                       <span className="font-mono text-text-link">
                         {metricVal.toFixed(3)}

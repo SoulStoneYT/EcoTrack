@@ -6,6 +6,8 @@ const CDSE_CATALOG_URL =
   "https://sh.dataspace.copernicus.eu/api/v1/catalog/1.0.0/search";
 const CDSE_PROCESS_URL =
   "https://sh.dataspace.copernicus.eu/api/v1/process";
+const CDSE_STATS_URL =
+  "https://sh.dataspace.copernicus.eu/api/v1/statistics";
 
 type LayerKey = "ndwi" | "ndti" | "ndci" | "true_color";
 
@@ -48,6 +50,47 @@ function evaluatePixel(s) {
   return [2.5 * s.B04, 2.5 * s.B03, 2.5 * s.B02, s.dataMask];
 }`,
 };
+
+const STATS_EVALSCRIPT = `//VERSION=3
+function setup() {
+  return {
+    input: [{ bands: ["B03", "B04", "B05", "B08", "dataMask"] }],
+    output: [
+      { id: "indices", bands: 4, sampleType: "FLOAT32" },
+      { id: "dataMask", bands: 1 }
+    ]
+  };
+}
+function evaluatePixel(s) {
+  let ndwi = (s.B03 - s.B08) / (s.B03 + s.B08 + 0.0001);
+  let ndti = (s.B04 - s.B03) / (s.B04 + s.B03 + 0.0001);
+  let ndci = (s.B05 - s.B04) / (s.B05 + s.B04 + 0.0001);
+  let isWater = ndwi > 0.05 ? 1.0 : 0.0;
+  return {
+    indices: [ndwi, ndti, ndci, isWater],
+    dataMask: [s.dataMask]
+  };
+}`;
+
+function getBboxAndAreaHa(lat: number, lng: number, type?: string): {
+  bbox: [number, number, number, number];
+  areaHa: number;
+} {
+  // Use a tighter frame for urban lakes so neighboring lakes (Powai/Vihar/Tulsi) don't overlap heavily
+  const isLarge = type === "Reservoir" || type === "River";
+  const dLng = isLarge ? 0.025 : 0.014;
+  const dLat = isLarge ? 0.02 : 0.011;
+  const bbox: [number, number, number, number] = [
+    lng - dLng,
+    lat - dLat,
+    lng + dLng,
+    lat + dLat,
+  ];
+  const latKm = dLat * 2 * 111.32;
+  const lngKm = dLng * 2 * 111.32 * Math.cos((lat * Math.PI) / 180);
+  const areaHa = latKm * lngKm * 100;
+  return { bbox, areaHa };
+}
 
 async function fetchCdseToken(clientId: string, clientSecret: string): Promise<string> {
   const body = new URLSearchParams({
@@ -94,7 +137,7 @@ async function findLatestScene(
       collections: ["sentinel-2-l2a"],
       datetime: `${from.toISOString()}/${to.toISOString()}`,
       bbox,
-      limit: 5,
+      limit: 12,
       filter: "eo:cloud_cover < 50",
     }),
   });
@@ -107,9 +150,24 @@ async function findLatestScene(
     }[];
   };
 
-  const feat = data.features?.[0];
-  if (!feat) return null;
+  const features = data.features ?? [];
+  if (features.length === 0) return null;
 
+  // Prefer scenes with < 20% cloud cover; pick the lowest-cloud recent pass
+  const sorted = [...features].sort((a, b) => {
+    const ca = a.properties["eo:cloud_cover"] ?? 100;
+    const cb = b.properties["eo:cloud_cover"] ?? 100;
+    const aClear = ca < 20 ? 0 : 1;
+    const bClear = cb < 20 ? 0 : 1;
+    if (aClear !== bClear) return aClear - bClear;
+    if (aClear === 0) {
+      // Among clear scenes, pick the newest date
+      return b.properties.datetime.localeCompare(a.properties.datetime);
+    }
+    return ca - cb;
+  });
+
+  const feat = sorted[0];
   const acquiredIso = feat.properties.datetime;
   return {
     id: feat.id,
@@ -117,6 +175,88 @@ async function findLatestScene(
     acquiredDate: acquiredIso.slice(0, 10),
     cloudCover: Number((feat.properties["eo:cloud_cover"] ?? 0).toFixed(1)),
   };
+}
+
+async function computeSceneStats(
+  token: string,
+  bbox: [number, number, number, number],
+  bboxAreaHa: number,
+  acquiredDate: string
+): Promise<{
+  waterExtentHa: number;
+  ndwiMean: number | null;
+  ndtiMean: number | null;
+  ndciMean: number | null;
+}> {
+  try {
+    const res = await fetch(CDSE_STATS_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        input: {
+          bounds: { bbox },
+          data: [
+            {
+              type: "sentinel-2-l2a",
+              dataFilter: {
+                maxCloudCoverage: 60,
+              },
+            },
+          ],
+        },
+        aggregation: {
+          timeRange: {
+            from: `${acquiredDate}T00:00:00Z`,
+            to: `${acquiredDate}T23:59:59Z`,
+          },
+          aggregationInterval: { of: "P1D" },
+          evalscript: STATS_EVALSCRIPT,
+          resx: 20,
+          resy: 20,
+        },
+      }),
+    });
+
+    if (!res.ok) {
+      return { waterExtentHa: 0, ndwiMean: null, ndtiMean: null, ndciMean: null };
+    }
+
+    const json = (await res.json()) as {
+      data?: Array<{
+        outputs?: {
+          indices?: {
+            bands?: Record<string, { stats?: { mean?: number } }>;
+          };
+        };
+      }>;
+    };
+
+    const bands = json.data?.[0]?.outputs?.indices?.bands;
+    const ndwi = bands?.B0?.stats?.mean;
+    const ndti = bands?.B1?.stats?.mean;
+    const ndci = bands?.B2?.stats?.mean;
+    const waterFrac = bands?.B3?.stats?.mean;
+
+    const toNum = (v: unknown) =>
+      typeof v === "number" && Number.isFinite(v) ? Number(v.toFixed(3)) : null;
+
+    const waterExtentHa =
+      typeof waterFrac === "number" && Number.isFinite(waterFrac) && waterFrac > 0
+        ? Number((waterFrac * bboxAreaHa).toFixed(1))
+        : 0;
+
+    return {
+      waterExtentHa,
+      ndwiMean: toNum(ndwi),
+      ndtiMean: toNum(ndti),
+      ndciMean: toNum(ndci),
+    };
+  } catch {
+    return { waterExtentHa: 0, ndwiMean: null, ndtiMean: null, ndciMean: null };
+  }
 }
 
 async function renderLayerPng(
@@ -182,22 +322,17 @@ export async function syncSentinel2Scenes(actorLabel = "cron") {
 
   const { data: waterBodies, error } = await supabase
     .from("water_bodies")
-    .select("id, name, lat, lng");
+    .select("id, name, type, lat, lng");
 
   if (error || !waterBodies) {
     return { ok: false as const, status: 500, error: error?.message ?? "No water bodies found." };
   }
 
-  const synced: { waterBodyId: string; sceneId: string; date: string }[] = [];
+  const synced: { waterBodyId: string; sceneId: string; date: string; waterExtentHa: number }[] = [];
   const skipped: { waterBodyId: string; reason: string }[] = [];
 
   for (const wb of waterBodies) {
-    const bbox: [number, number, number, number] = [
-      wb.lng - 0.025,
-      wb.lat - 0.02,
-      wb.lng + 0.025,
-      wb.lat + 0.02,
-    ];
+    const { bbox, areaHa } = getBboxAndAreaHa(wb.lat, wb.lng, wb.type);
 
     const scene = await findLatestScene(token, bbox);
     if (!scene) {
@@ -205,6 +340,15 @@ export async function syncSentinel2Scenes(actorLabel = "cron") {
       continue;
     }
 
+    const [stats, ...pngs] = await Promise.all([
+      computeSceneStats(token, bbox, areaHa, scene.acquiredDate),
+      renderLayerPng(token, bbox, scene.acquiredDate, "ndwi"),
+      renderLayerPng(token, bbox, scene.acquiredDate, "ndti"),
+      renderLayerPng(token, bbox, scene.acquiredDate, "ndci"),
+      renderLayerPng(token, bbox, scene.acquiredDate, "true_color"),
+    ]);
+
+    const layerKeys: LayerKey[] = ["ndwi", "ndti", "ndci", "true_color"];
     const layerUrls: Record<LayerKey, string> = {
       ndwi: "",
       ndti: "",
@@ -212,13 +356,13 @@ export async function syncSentinel2Scenes(actorLabel = "cron") {
       true_color: "",
     };
 
-    for (const layer of ["ndwi", "ndti", "ndci", "true_color"] as LayerKey[]) {
-      const png = await renderLayerPng(token, bbox, scene.acquiredDate, layer);
+    for (let i = 0; i < layerKeys.length; i++) {
+      const layer = layerKeys[i];
       const storagePath = `${wb.id}/${scene.acquiredDate}/${layer}.png`;
 
       const { error: uploadErr } = await supabase.storage
         .from("satellite-overlays")
-        .upload(storagePath, png, {
+        .upload(storagePath, pngs[i], {
           contentType: "image/png",
           upsert: true,
           cacheControl: "86400",
@@ -239,8 +383,11 @@ export async function syncSentinel2Scenes(actorLabel = "cron") {
         water_body_id: wb.id,
         scene_id: scene.id,
         acquired_at: scene.acquiredDate,
-        water_extent_ha: 210, // Updated via pixel classification in Stage 6/analytics job
+        water_extent_ha: stats.waterExtentHa,
         cloud_cover_pct: scene.cloudCover,
+        ndwi_mean: stats.ndwiMean,
+        ndti_mean: stats.ndtiMean,
+        ndci_mean: stats.ndciMean,
         ndwi_layer_url: layerUrls.ndwi,
         ndti_layer_url: layerUrls.ndti,
         ndci_layer_url: layerUrls.ndci,
@@ -249,7 +396,12 @@ export async function syncSentinel2Scenes(actorLabel = "cron") {
       { onConflict: "water_body_id,acquired_at,scene_id" }
     );
 
-    synced.push({ waterBodyId: wb.id, sceneId: scene.id, date: scene.acquiredDate });
+    synced.push({
+      waterBodyId: wb.id,
+      sceneId: scene.id,
+      date: scene.acquiredDate,
+      waterExtentHa: stats.waterExtentHa,
+    });
   }
 
   await supabase.from("audit_events").insert({

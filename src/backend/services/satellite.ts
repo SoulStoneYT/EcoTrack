@@ -1,24 +1,31 @@
 import { createClient } from "@/backend/supabase/server";
 
+export interface SatelliteObservationItem {
+  waterBodyId: string;
+  waterBodyName: string;
+  sourceType: string;
+  lat: number;
+  lng: number;
+  wqi: number;
+  sceneId: string;
+  acquiredDate: string;
+  acquiredLabel: string;
+  waterExtentHa: string;
+  cloudCoverPct: number;
+  ndwiMean: number | null;
+  ndtiMean: number | null;
+  ndciMean: number | null;
+  ndwiLayerUrl: string | null;
+  ndtiLayerUrl: string | null;
+  ndciLayerUrl: string | null;
+  trueColorUrl: string | null;
+}
+
 export interface SatellitePassSummary {
   dateIso: string;
   dateLabel: string;
   cloudPct: number;
-  observations: {
-    waterBodyId: string;
-    waterBodyName: string;
-    wqi: number;
-    sceneId: string;
-    waterExtentHa: string;
-    cloudCoverPct: number;
-    ndwiMean: number | null;
-    ndtiMean: number | null;
-    ndciMean: number | null;
-    ndwiLayerUrl: string | null;
-    ndtiLayerUrl: string | null;
-    ndciLayerUrl: string | null;
-    trueColorUrl: string | null;
-  }[];
+  observations: SatelliteObservationItem[];
 }
 
 function formatPassDate(isoDate: string): string {
@@ -42,18 +49,67 @@ export async function listSatellitePasses(): Promise<SatellitePassSummary[]> {
         "water_body_id, scene_id, acquired_at, water_extent_ha, cloud_cover_pct, ndwi_mean, ndti_mean, ndci_mean, ndwi_layer_url, ndti_layer_url, ndci_layer_url, true_color_url"
       )
       .order("acquired_at", { ascending: false }),
-    supabase.from("water_bodies").select("id, name, wqi"),
+    supabase
+      .from("water_bodies")
+      .select("id, name, wqi, lat, lng, source_type")
+      .order("created_at", { ascending: true }),
   ]);
 
   if (error || !obs) return [];
 
-  const wbMap = new Map<string, { name: string; wqi: number }>();
+  const wbMap = new Map<
+    string,
+    { name: string; wqi: number; lat: number; lng: number; sourceType: string }
+  >();
   for (const wb of wbs ?? []) {
-    wbMap.set(wb.id, { name: wb.name, wqi: wb.wqi });
+    wbMap.set(wb.id, {
+      name: wb.name,
+      wqi: wb.wqi,
+      lat: Number(wb.lat),
+      lng: Number(wb.lng),
+      sourceType: wb.source_type,
+    });
   }
 
   const byDate = new Map<string, SatellitePassSummary>();
+  const latestByWb = new Map<string, SatelliteObservationItem>();
+
   for (const row of obs) {
+    const wb = wbMap.get(row.water_body_id);
+    if (!wb) continue;
+
+    const item: SatelliteObservationItem = {
+      waterBodyId: row.water_body_id,
+      waterBodyName: wb.name,
+      sourceType: wb.sourceType,
+      lat: wb.lat,
+      lng: wb.lng,
+      wqi: wb.wqi,
+      sceneId: row.scene_id,
+      acquiredDate: row.acquired_at,
+      acquiredLabel: formatPassDate(row.acquired_at),
+      waterExtentHa:
+        Number(row.water_extent_ha) > 0
+          ? `${Math.round(Number(row.water_extent_ha))} ha`
+          : "Pending",
+      cloudCoverPct: Math.round(Number(row.cloud_cover_pct)),
+      ndwiMean: row.ndwi_mean !== null ? Number(row.ndwi_mean) : null,
+      ndtiMean: row.ndti_mean !== null ? Number(row.ndti_mean) : null,
+      ndciMean: row.ndci_mean !== null ? Number(row.ndci_mean) : null,
+      ndwiLayerUrl: row.ndwi_layer_url,
+      ndtiLayerUrl: row.ndti_layer_url,
+      ndciLayerUrl: row.ndci_layer_url,
+      trueColorUrl: row.true_color_url,
+    };
+
+    // Track the newest observation per lake (prefer rows that actually have rendered PNG overlays)
+    const prevLatest = latestByWb.get(item.waterBodyId);
+    if (!prevLatest) {
+      latestByWb.set(item.waterBodyId, item);
+    } else if (!prevLatest.ndwiLayerUrl && item.ndwiLayerUrl) {
+      latestByWb.set(item.waterBodyId, item);
+    }
+
     const key = row.acquired_at;
     let group = byDate.get(key);
     if (!group) {
@@ -65,23 +121,31 @@ export async function listSatellitePasses(): Promise<SatellitePassSummary[]> {
       };
       byDate.set(key, group);
     }
-    const wb = wbMap.get(row.water_body_id);
-    group.observations.push({
-      waterBodyId: row.water_body_id,
-      waterBodyName: wb?.name ?? row.water_body_id,
-      wqi: wb?.wqi ?? 0,
-      sceneId: row.scene_id,
-      waterExtentHa: `${Math.round(Number(row.water_extent_ha))} ha`,
-      cloudCoverPct: Math.round(Number(row.cloud_cover_pct)),
-      ndwiMean: row.ndwi_mean !== null ? Number(row.ndwi_mean) : null,
-      ndtiMean: row.ndti_mean !== null ? Number(row.ndti_mean) : null,
-      ndciMean: row.ndci_mean !== null ? Number(row.ndci_mean) : null,
-      ndwiLayerUrl: row.ndwi_layer_url,
-      ndtiLayerUrl: row.ndti_layer_url,
-      ndciLayerUrl: row.ndci_layer_url,
-      trueColorUrl: row.true_color_url,
+    // Deduplicate per lake inside the same pass date
+    if (!group.observations.some((o) => o.waterBodyId === item.waterBodyId)) {
+      group.observations.push(item);
+    }
+  }
+
+  const latestItems = Array.from(latestByWb.values());
+  const avgCloud =
+    latestItems.length > 0
+      ? Math.round(
+          latestItems.reduce((sum, i) => sum + i.cloudCoverPct, 0) /
+            latestItems.length
+        )
+      : 0;
+
+  const passes: SatellitePassSummary[] = [];
+  if (latestItems.length > 0) {
+    passes.push({
+      dateIso: "__latest__",
+      dateLabel: `Latest (All ${latestItems.length})`,
+      cloudPct: avgCloud,
+      observations: latestItems,
     });
   }
 
-  return Array.from(byDate.values());
+  passes.push(...Array.from(byDate.values()));
+  return passes;
 }
