@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light;
+
   /* Light Theme (Color collection) */
   --bg-page: #F8FAFC;
   --bg-surface: #FFFFFF;
@@ -35,6 +37,10 @@
   --map-land: #F1F5F9;
   --chart-line: #0EA5E9;
 
+  --scrollbar-track: #F1F5F9;
+  --scrollbar-thumb: #CBD5E1;
+  --scrollbar-thumb-hover: #94A3B8;
+
   /* Elevation shadows (#0F172A diffused) */
   --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.03);
   --shadow-default: 0 2px 6px rgba(15, 23, 42, 0.05);
@@ -43,6 +49,8 @@
 }
 
 [data-theme="dark"] {
+  color-scheme: dark;
+
   /* Dark Theme (Color/Dark paired collection) */
   --bg-page: #020617;
   --bg-surface: #0F172A;
@@ -75,6 +83,10 @@
 
   --map-water: #0C4A6E;
   --map-land: #1E293B;
+
+  --scrollbar-track: #0F172A;
+  --scrollbar-thumb: #334155;
+  --scrollbar-thumb-hover: #475569;
 }
 
 @theme inline {
@@ -121,11 +133,41 @@
   --shadow-lg: var(--shadow-lg);
 }
 
-/* Accessible focus-visible defaults */
+/* Accessible focus-visible defaults & themed scrollbars */
 @layer base {
   :focus-visible {
     outline: 2px solid var(--brand-primary);
     outline-offset: 2px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
+
+  @supports not (scrollbar-color: auto) {
+    *::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    *::-webkit-scrollbar-track {
+      background: var(--scrollbar-track);
+    }
+
+    *::-webkit-scrollbar-thumb {
+      background-color: var(--scrollbar-thumb);
+      border-radius: 9999px;
+      border: 2px solid var(--scrollbar-track);
+    }
+
+    *::-webkit-scrollbar-thumb:hover {
+      background-color: var(--scrollbar-thumb-hover);
+    }
+
+    *::-webkit-scrollbar-corner {
+      background: var(--scrollbar-track);
+    }
   }
 }
 
