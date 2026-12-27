@@ -14,8 +14,12 @@ import {
 import {
   AppShell,
   Button,
+  ChartPlotSkeleton,
   DataTable,
+  DataTableSkeleton,
   FilterChip,
+  RefetchOverlay,
+  StatCardSkeleton,
   StatusBadge,
 } from "@/frontend/components";
 import { AdminNav } from "@/frontend/components/layout/AdminNav";
@@ -131,6 +135,17 @@ export default function AdminUserAnalyticsPage() {
         </div>
 
         {/* Top KPIs */}
+        {loading && !summary ? (
+          <section
+            aria-label="Loading website traffic key metrics"
+            className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6"
+          >
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+          </section>
+        ) : (
         <section
           aria-label="Website traffic key metrics"
           className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6"
@@ -174,6 +189,7 @@ export default function AdminUserAnalyticsPage() {
             </div>
           </div>
         </section>
+        )}
 
         {/* Traffic Trend + Device / Funnel */}
         <section className="grid gap-6 lg:grid-cols-[1fr_400px]">
@@ -232,20 +248,19 @@ export default function AdminUserAnalyticsPage() {
             </div>
 
             {/* Interactive Recharts AreaChart */}
-            <div
-              className="h-56 w-full"
-              role="img"
-              aria-label={`Website ${modeLabel} trend over ${range}`}
-            >
-              {loading && series.length === 0 ? (
-                <div className="flex h-full items-center justify-center rounded-md border border-dashed border-border-default text-sm text-text-secondary">
-                  Loading traffic series...
-                </div>
-              ) : series.length === 0 ? (
-                <div className="flex h-full items-center justify-center rounded-md border border-dashed border-border-default text-sm text-text-secondary">
-                  No tracked visits yet for {range}.
-                </div>
-              ) : (
+            {loading && series.length === 0 ? (
+              <ChartPlotSkeleton heightClass="h-56" />
+            ) : series.length === 0 ? (
+              <div className="flex h-56 w-full items-center justify-center rounded-md border border-dashed border-border-default text-sm text-text-secondary">
+                No tracked visits yet for {range}.
+              </div>
+            ) : (
+              <RefetchOverlay active={loading} label="Updating...">
+                <div
+                  className="h-56 w-full"
+                  role="img"
+                  aria-label={`Website ${modeLabel} trend over ${range}`}
+                >
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
                     data={series}
@@ -360,8 +375,9 @@ export default function AdminUserAnalyticsPage() {
                     />
                   </AreaChart>
                 </ResponsiveContainer>
-              )}
-            </div>
+                </div>
+              </RefetchOverlay>
+            )}
 
             {/* Pinned Bucket Inspector */}
             {pinnedPoint && (
@@ -487,7 +503,15 @@ export default function AdminUserAnalyticsPage() {
           <h2 className="font-display text-xl font-semibold text-text-primary">
             Top Routes &amp; Monitored Water Bodies
           </h2>
-          <DataTable<PageVisitStat>
+          {loading && !summary ? (
+            <DataTableSkeleton
+              columns={5}
+              rows={6}
+              label="Loading top website routes"
+            />
+          ) : (
+            <RefetchOverlay active={loading} label="Updating...">
+              <DataTable<PageVisitStat>
             caption="Top website routes and water bodies"
             rows={summary?.topPages ?? []}
             rowKey={(r) => r.route}
@@ -542,6 +566,8 @@ export default function AdminUserAnalyticsPage() {
               },
             ]}
           />
+            </RefetchOverlay>
+          )}
         </section>
       </div>
     </AppShell>

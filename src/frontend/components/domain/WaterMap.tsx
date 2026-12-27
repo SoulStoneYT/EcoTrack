@@ -4,6 +4,7 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 import type { WaterBody } from "@/frontend/data/mock-ecotrack";
 import { FilterChip } from "@/frontend/components/ui/Chips";
+import { SkeletonBlock } from "@/frontend/components/skeletons/SkeletonPrimitives";
 import type { MapLayerMode } from "@/frontend/components/domain/LeafletWaterMap";
 
 const LeafletWaterMap = dynamic(
@@ -11,8 +12,18 @@ const LeafletWaterMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-full min-h-[260px] w-full items-center justify-center bg-map-land text-sm text-text-secondary">
-        Loading GIS map…
+      <div
+        role="status"
+        aria-busy="true"
+        aria-label="Loading GIS map"
+        className="relative flex h-full min-h-[260px] w-full items-center justify-center overflow-hidden bg-map-land"
+      >
+        <SkeletonBlock className="absolute inset-0 rounded-none opacity-65" />
+        <div className="relative flex flex-col items-center gap-2 rounded-lg border border-border-default bg-bg-surface/90 px-4 py-2.5 shadow-sm">
+          <SkeletonBlock className="h-3.5 w-28" />
+          <SkeletonBlock className="h-2.5 w-20" />
+        </div>
+        <span className="sr-only">Loading GIS map...</span>
       </div>
     ),
   }

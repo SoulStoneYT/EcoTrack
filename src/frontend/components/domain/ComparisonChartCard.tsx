@@ -13,6 +13,8 @@ import {
   YAxis,
 } from "recharts";
 import { FilterChip } from "@/frontend/components/ui/Chips";
+import { ChartPlotSkeleton } from "@/frontend/components/skeletons/DomainSkeletons";
+import { RefetchOverlay } from "@/frontend/components/skeletons/SkeletonPrimitives";
 import type { SeriesPoint } from "@/backend/services/waterBodies";
 import type { WaterBody } from "@/frontend/data/mock-ecotrack";
 
@@ -92,6 +94,9 @@ export function ComparisonChartCard({
     return rows;
   }, [seriesA, seriesB, cfg.key, range]);
 
+  const isInitialLoading = loading && seriesA.length === 0 && seriesB.length === 0;
+  const isRefetching = loading && !isInitialLoading;
+
   return (
     <div className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -100,7 +105,9 @@ export function ComparisonChartCard({
             Overlay Comparison: {lakeA.name} vs {lakeB.name}
           </h2>
           <p className="text-xs text-text-secondary">
-            {loading ? "Loading series..." : `Shared axes · ${cfg.unit} · hover to compare exact readings`}
+            {isInitialLoading
+              ? "Loading series..."
+              : `Shared axes · ${cfg.unit} · hover to compare exact readings`}
           </p>
         </div>
 
@@ -113,7 +120,11 @@ export function ComparisonChartCard({
         </div>
       </div>
 
-      <div className="h-80 w-full min-w-0">
+      {isInitialLoading ? (
+        <ChartPlotSkeleton heightClass="h-80" />
+      ) : (
+        <RefetchOverlay active={isRefetching} label="Updating..." className="h-80 w-full min-w-0">
+          <div className="h-80 w-full min-w-0">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={merged} margin={{ top: 14, right: 16, left: -8, bottom: 4 }}>
             <CartesianGrid stroke="var(--border-default)" strokeDasharray="3 3" vertical={false} />
@@ -174,7 +185,9 @@ export function ComparisonChartCard({
             />
           </LineChart>
         </ResponsiveContainer>
-      </div>
+          </div>
+        </RefetchOverlay>
+      )}
 
       <div className="flex flex-wrap gap-2">
         {(["24 h", "7 d", "30 d"] as Range[]).map((r) => (

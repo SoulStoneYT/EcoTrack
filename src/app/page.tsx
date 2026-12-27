@@ -5,11 +5,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCard,
+  AlertCardSkeleton,
   AppShell,
   Button,
   LakeCard,
+  LakeCardSkeleton,
   ReportCard,
+  ReportCardSkeleton,
   SearchField,
+  SkeletonBlock,
+  SkeletonRegion,
   TooltipProvider,
   WaterMap,
 } from "@/frontend/components";
@@ -117,17 +122,21 @@ export default function HomePage() {
           {/* Platform Statistics */}
           <section aria-label="Platform statistics" className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4 md:gap-6">
             {[
-              { value: loading ? "—" : String(waterBodies.length), label: "Water bodies" },
-              { value: loading || nodeCount === null ? "—" : String(nodeCount), label: "Active sensor nodes" },
-              { value: loading ? "—" : String(alerts.length), label: "Active alerts" },
+              { value: loading ? null : String(waterBodies.length), label: "Water bodies" },
+              { value: loading || nodeCount === null ? null : String(nodeCount), label: "Active sensor nodes" },
+              { value: loading ? null : String(alerts.length), label: "Active alerts" },
             ].map((stat) => (
               <div
                 key={stat.label}
                 className="rounded-lg border border-border-default bg-bg-surface p-4 md:p-6"
               >
-                <div className="font-mono text-2xl font-bold text-text-primary md:text-3xl">
-                  {stat.value}
-                </div>
+                {stat.value === null ? (
+                  <SkeletonBlock className="h-8 w-16 md:h-9 md:w-20" />
+                ) : (
+                  <div className="font-mono text-2xl font-bold text-text-primary md:text-3xl">
+                    {stat.value}
+                  </div>
+                )}
                 <div className="mt-1 text-xs text-text-secondary md:text-sm">
                   {stat.label}
                 </div>
@@ -155,7 +164,16 @@ export default function HomePage() {
                 Directory →
               </Link>
             </div>
-            {featuredLakes.length > 0 ? (
+            {loading ? (
+              <SkeletonRegion
+                label="Loading monitored water bodies"
+                className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
+              >
+                <LakeCardSkeleton />
+                <LakeCardSkeleton />
+                <LakeCardSkeleton />
+              </SkeletonRegion>
+            ) : featuredLakes.length > 0 ? (
               <div className="space-y-5">
                 <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                   {featuredLakes.map((wb) => (
@@ -175,7 +193,7 @@ export default function HomePage() {
               </div>
             ) : (
               <div className="rounded-lg border border-border-default bg-bg-surface p-6 text-sm text-text-secondary">
-                {loading ? "Loading monitored water bodies..." : "No water bodies found."}
+                No water bodies found.
               </div>
             )}
           </section>
@@ -215,11 +233,15 @@ export default function HomePage() {
                   All alerts
                 </Link>
               </div>
-              {alerts[0] ? (
+              {loading ? (
+                <SkeletonRegion label="Loading alerts">
+                  <AlertCardSkeleton />
+                </SkeletonRegion>
+              ) : alerts[0] ? (
                 <AlertCard alert={alerts[0]} />
               ) : (
                 <div className="rounded-lg border border-border-default bg-bg-surface p-6 text-sm text-text-secondary">
-                  {loading ? "Loading alerts..." : "No active alerts."}
+                  No active alerts.
                 </div>
               )}
             </div>
@@ -236,11 +258,15 @@ export default function HomePage() {
                   All reports
                 </Link>
               </div>
-              {reports[0] ? (
+              {loading ? (
+                <SkeletonRegion label="Loading reports">
+                  <ReportCardSkeleton />
+                </SkeletonRegion>
+              ) : reports[0] ? (
                 <ReportCard report={reports[0]} />
               ) : (
                 <div className="rounded-lg border border-border-default bg-bg-surface p-6 text-sm text-text-secondary">
-                  {loading ? "Loading reports..." : "No published reports yet."}
+                  No published reports yet.
                 </div>
               )}
             </div>

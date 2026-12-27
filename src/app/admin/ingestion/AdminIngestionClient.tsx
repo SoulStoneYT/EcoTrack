@@ -1,7 +1,18 @@
 "use client";
 
 import * as React from "react";
-import { AppShell, Button, DataTable, StatusBadge } from "@/frontend/components";
+import {
+  AppShell,
+  Button,
+  DataTable,
+  DataTableSkeleton,
+  RefetchOverlay,
+  SkeletonBadge,
+  SkeletonBlock,
+  SkeletonRegion,
+  SkeletonText,
+  StatusBadge,
+} from "@/frontend/components";
 import { AdminNav } from "@/frontend/components/layout/AdminNav";
 
 interface IngestionLogRow {
@@ -74,10 +85,12 @@ export default function AdminIngestionPage() {
 
         <div className="grid gap-6 lg:grid-cols-[1fr_420px]">
           <div className="min-w-0">
-            {loading ? (
-              <div className="rounded-lg border border-border-default bg-bg-surface p-6 text-sm text-text-secondary">
-                Loading ingestion logs...
-              </div>
+            {loading && logs.length === 0 ? (
+              <DataTableSkeleton
+                columns={4}
+                rows={6}
+                label="Loading ingestion logs"
+              />
             ) : logs.length === 0 ? (
               <div className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-2 text-sm text-text-secondary">
                 <p className="font-medium text-text-primary">
@@ -89,7 +102,8 @@ export default function AdminIngestionPage() {
                 </p>
               </div>
             ) : (
-              <DataTable<IngestionLogRow>
+              <RefetchOverlay active={loading} label="Refreshing...">
+                <DataTable<IngestionLogRow>
                 caption="ESP32 ingestion packets"
                 rows={logs}
                 rowKey={(n) => n.id}
@@ -146,10 +160,26 @@ export default function AdminIngestionPage() {
                   },
                 ]}
               />
+              </RefetchOverlay>
             )}
           </div>
 
-          <aside className="min-w-0 rounded-lg border border-border-default bg-bg-surface p-6 space-y-4">
+          {loading && logs.length === 0 ? (
+            <SkeletonRegion
+              label="Loading packet payload"
+              className="min-w-0 space-y-4 rounded-lg border border-border-default bg-bg-surface p-6"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <SkeletonBlock className="h-5 w-40" />
+                <SkeletonBadge width="w-20" />
+              </div>
+              <div className="rounded-lg bg-bg-page border border-border-default p-4">
+                <SkeletonText lines={8} lineHeight="h-3" />
+              </div>
+              <SkeletonText lines={2} lineHeight="h-3" />
+            </SkeletonRegion>
+          ) : (
+            <aside className="min-w-0 rounded-lg border border-border-default bg-bg-surface p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-lg font-semibold text-text-primary">
                 ESP32 Payload Detail
@@ -212,6 +242,7 @@ export default function AdminIngestionPage() {
               )}
             </div>
           </aside>
+          )}
         </div>
       </div>
     </AppShell>

@@ -7,6 +7,7 @@ import { MailCheck } from "lucide-react";
 import { createClient } from "@/backend/supabase/client";
 import {
   AppShell,
+  AuthCardSkeleton,
   AuthDivider,
   Button,
   FilterChip,
@@ -280,9 +281,7 @@ function AccountContent() {
   return (
     <div className="mx-auto max-w-[640px] space-y-6 px-4 py-8 md:px-6">
       {loading ? (
-        <div className="rounded-lg border border-border-default bg-bg-surface p-8 text-center text-sm text-text-secondary">
-          Loading account...
-        </div>
+        <AuthCardSkeleton fields={2} />
       ) : pendingVerifyEmail && !profile ? (
         <div className="rounded-lg border border-border-default bg-bg-surface p-6 md:p-8 space-y-5">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-status-good-bg text-status-good-fg">
@@ -680,9 +679,7 @@ export default function AccountPage() {
       <React.Suspense
         fallback={
           <div className="mx-auto max-w-[640px] px-4 py-8 md:px-6">
-            <div className="rounded-lg border border-border-default bg-bg-surface p-8 text-center text-sm text-text-secondary">
-              Loading account...
-            </div>
+            <AuthCardSkeleton fields={2} />
           </div>
         }
       >

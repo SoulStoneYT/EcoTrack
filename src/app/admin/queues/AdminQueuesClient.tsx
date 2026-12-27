@@ -6,7 +6,9 @@ import {
   AppShell,
   Button,
   DataTable,
+  DataTableSkeleton,
   FilterChip,
+  InspectorDrawerSkeleton,
   RemediationPlanPanel,
   StandardsComplianceCard,
   StatusBadge,
@@ -180,10 +182,10 @@ export default function AdminQueuesPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                disabled={generating}
+                loading={generating}
                 onClick={() => void generateDrafts()}
               >
-                <Sparkles className="h-4 w-4" aria-hidden />
+                {!generating && <Sparkles className="h-4 w-4" aria-hidden />}
                 <span>{generating ? "Generating..." : "Generate AI Drafts"}</span>
               </Button>
             </div>
@@ -211,10 +213,12 @@ export default function AdminQueuesPage() {
               )}
             </div>
 
-            {loading ? (
-              <div className="rounded-lg border border-border-default bg-bg-surface p-6 text-sm text-text-secondary">
-                Loading review queue...
-              </div>
+            {loading && items.length === 0 ? (
+              <DataTableSkeleton
+                columns={4}
+                rows={6}
+                label="Loading review queue"
+              />
             ) : (
               <DataTable<UnifiedQueueItem>
                 caption="Admin review queue"
@@ -252,7 +256,9 @@ export default function AdminQueuesPage() {
             )}
           </div>
 
-          {selected && (
+          {loading && !selected ? (
+            <InspectorDrawerSkeleton showMedia actions={3} />
+          ) : selected && (
             <aside className="min-w-0 h-fit rounded-lg border border-border-default bg-bg-surface p-6 space-y-4">
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={selected.status} label={selected.reviewStatus} />

@@ -9,6 +9,10 @@ import {
   Button,
   FilterChip,
   FormField,
+  SkeletonBadge,
+  SkeletonBlock,
+  SkeletonButton,
+  SkeletonRegion,
   StatusBadge,
 } from "@/frontend/components";
 import { useUserRole } from "@/frontend/context/RoleContext";
@@ -164,7 +168,29 @@ export default function CommunityReportFormPage() {
           </p>
         </div>
 
-        {!authLoading && !profile ? (
+        {authLoading ? (
+          <SkeletonRegion
+            label="Loading observation form"
+            className="space-y-5 rounded-lg border border-border-default bg-bg-surface p-6"
+          >
+            <div className="space-y-1.5">
+              <SkeletonBlock className="h-3.5 w-36" />
+              <SkeletonBlock className="h-[42px] w-full rounded-lg" />
+            </div>
+            <div className="space-y-2">
+              <SkeletonBlock className="h-3.5 w-20" />
+              <div className="flex flex-wrap gap-2">
+                <SkeletonBadge width="w-24" height="h-8" />
+                <SkeletonBadge width="w-28" height="h-8" />
+                <SkeletonBadge width="w-20" height="h-8" />
+                <SkeletonBadge width="w-28" height="h-8" />
+              </div>
+            </div>
+            <SkeletonBlock className="h-28 w-full rounded-lg" />
+            <SkeletonBlock className="h-24 w-full rounded-lg" />
+            <SkeletonButton fullWidth />
+          </SkeletonRegion>
+        ) : !profile ? (
           <div className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-4">
             <p className="text-sm text-text-secondary">
               Sign in with your EcoTrack account to submit observations and attach
@@ -316,7 +342,7 @@ export default function CommunityReportFormPage() {
               )}
             </div>
 
-            <Button type="submit" variant="primary" fullWidth disabled={submitting}>
+            <Button type="submit" variant="primary" fullWidth loading={submitting}>
               {submitting ? "Uploading & submitting..." : "Submit observation"}
             </Button>
           </form>

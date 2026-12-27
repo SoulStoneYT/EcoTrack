@@ -7,8 +7,10 @@ import {
   Button,
   Checkbox,
   DataTable,
+  DataTableSkeleton,
   FilterChip,
   FormField,
+  InspectorDrawerSkeleton,
   StatusBadge,
 } from "@/frontend/components";
 import { AdminNav } from "@/frontend/components/layout/AdminNav";
@@ -193,52 +195,62 @@ export default function AdminDevicesPage() {
               </FilterChip>
             </div>
 
-            <DataTable<Esp32Node>
-              caption="ESP32 sensor fleet"
-              rows={filtered}
-              rowKey={(n) => n.id}
-              onRowClick={(n) => {
-                applySelection(n);
-                setActionMsg(null);
-              }}
-              columns={[
-                {
-                  key: "id",
-                  header: "Node ID",
-                  render: (n) => (
-                    <span className="font-mono text-sm font-medium">{n.id}</span>
-                  ),
-                },
-                {
-                  key: "waterBody",
-                  header: "Water Body",
-                  render: (n) => n.waterBodyName,
-                },
-                {
-                  key: "status",
-                  header: "Status",
-                  render: (n) => (
-                    <StatusBadge
-                      status={n.status === "good" ? "good" : n.status}
-                      label={n.status === "good" ? "Online" : n.status}
-                    />
-                  ),
-                },
-                {
-                  key: "telemetry",
-                  header: "Telemetry",
-                  render: (n) => (
-                    <span className="font-mono text-xs text-text-secondary">
-                      {n.rssiDbm} dBm · {n.batteryVolts.toFixed(2)}V ·{" "}
-                      {n.bufferedQueue} queued
-                    </span>
-                  ),
-                },
-              ]}
-            />
+            {loading && nodes.length === 0 ? (
+              <DataTableSkeleton
+                columns={4}
+                rows={6}
+                label="Loading ESP32 sensor fleet"
+              />
+            ) : (
+              <DataTable<Esp32Node>
+                caption="ESP32 sensor fleet"
+                rows={filtered}
+                rowKey={(n) => n.id}
+                onRowClick={(n) => {
+                  applySelection(n);
+                  setActionMsg(null);
+                }}
+                columns={[
+                  {
+                    key: "id",
+                    header: "Node ID",
+                    render: (n) => (
+                      <span className="font-mono text-sm font-medium">{n.id}</span>
+                    ),
+                  },
+                  {
+                    key: "waterBody",
+                    header: "Water Body",
+                    render: (n) => n.waterBodyName,
+                  },
+                  {
+                    key: "status",
+                    header: "Status",
+                    render: (n) => (
+                      <StatusBadge
+                        status={n.status === "good" ? "good" : n.status}
+                        label={n.status === "good" ? "Online" : n.status}
+                      />
+                    ),
+                  },
+                  {
+                    key: "telemetry",
+                    header: "Telemetry",
+                    render: (n) => (
+                      <span className="font-mono text-xs text-text-secondary">
+                        {n.rssiDbm} dBm · {n.batteryVolts.toFixed(2)}V ·{" "}
+                        {n.bufferedQueue} queued
+                      </span>
+                    ),
+                  },
+                ]}
+              />
+            )}
           </div>
 
-          {selected && (
+          {loading && !selected ? (
+            <InspectorDrawerSkeleton actions={2} />
+          ) : selected && (
             <aside className="min-w-0 h-fit rounded-lg border border-border-default bg-bg-surface p-6 space-y-5">
               <div>
                 <h2 className="font-mono text-xl font-bold text-text-primary">

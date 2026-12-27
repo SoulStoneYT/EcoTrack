@@ -35,13 +35,14 @@ export function LoadingSkeleton({ rows = 3 }: { rows?: number }) {
   return (
     <div
       role="status"
+      aria-busy="true"
       aria-label="Loading content"
       className="space-y-3 rounded-lg border border-border-default bg-bg-surface p-6"
     >
       {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="space-y-2 animate-pulse">
-          <div className="h-4 w-1/3 rounded bg-bg-subtle" />
-          <div className="h-3 w-2/3 rounded bg-bg-subtle" />
+        <div key={i} className="space-y-2" aria-hidden="true">
+          <div className="skeleton-shimmer h-4 w-1/3 rounded" />
+          <div className="skeleton-shimmer h-3 w-2/3 rounded" />
         </div>
       ))}
       <span className="sr-only">Loading...</span>

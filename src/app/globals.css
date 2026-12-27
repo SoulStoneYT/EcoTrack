@@ -129,6 +129,37 @@
   }
 }
 
+/* Theme-aware skeleton shimmer animation (disabled under prefers-reduced-motion) */
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background-color: var(--bg-subtle);
+  background-image: linear-gradient(
+    90deg,
+    var(--bg-subtle) 0%,
+    rgba(255, 255, 255, 0.55) 45%,
+    var(--bg-subtle) 90%
+  );
+  background-size: 220% 100%;
+  animation: skeleton-shimmer 1.8s ease-in-out infinite;
+}
+
+[data-theme="dark"] .skeleton-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    var(--bg-subtle) 0%,
+    rgba(148, 163, 184, 0.16) 45%,
+    var(--bg-subtle) 90%
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -137,5 +168,9 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .skeleton-shimmer {
+    animation: none !important;
+    background-image: none !important;
   }
 }

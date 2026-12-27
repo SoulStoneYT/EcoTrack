@@ -6,6 +6,7 @@ import {
   AppShell,
   Button,
   ESP32NodeCard,
+  ESP32NodeCardSkeleton,
   FilterChip,
   FormField,
   StatusBadge,
@@ -22,6 +23,7 @@ const CHECKS = [
 export default function TechnicianPage() {
   const { role, profile, loading: authLoading } = useUserRole();
   const [nodes, setNodes] = React.useState<Esp32Node[]>([]);
+  const [nodesLoading, setNodesLoading] = React.useState(true);
   const [nodeIdInput, setNodeIdInput] = React.useState("esp32-powai-n02");
   const [selectedChecks, setSelectedChecks] = React.useState<string[]>([
     "TDS 1413 µS/cm",
@@ -32,9 +34,12 @@ export default function TechnicianPage() {
   const [notes, setNotes] = React.useState("");
   const [testResult, setTestResult] = React.useState<string | null>(null);
   const [logStatus, setLogStatus] = React.useState<string | null>(null);
-  const [busy, setBusy] = React.useState(false);
+  const [pinging, setPinging] = React.useState(false);
+  const [savingLog, setSavingLog] = React.useState(false);
+  const busy = pinging || savingLog;
 
   const loadNodes = React.useCallback(async () => {
+    setNodesLoading(true);
     try {
       const res = await fetch("/api/nodes");
       if (!res.ok) return;
@@ -47,6 +52,8 @@ export default function TechnicianPage() {
       }
     } catch {
       // ignore
+    } finally {
+      setNodesLoading(false);
     }
   }, []);
 
@@ -72,7 +79,7 @@ export default function TechnicianPage() {
 
   const handlePing = async () => {
     if (!node) return;
-    setBusy(true);
+    setPinging(true);
     setTestResult(null);
     try {
       const res = await fetch(`/api/nodes/${encodeURIComponent(node.id)}/ping`, {
@@ -89,13 +96,13 @@ export default function TechnicianPage() {
     } catch {
       setTestResult("Network error running connection test.");
     } finally {
-      setBusy(false);
+      setPinging(false);
     }
   };
 
   const handleSaveLog = async () => {
     if (!node) return;
-    setBusy(true);
+    setSavingLog(true);
     setLogStatus(null);
     try {
       const res = await fetch("/api/maintenance", {
@@ -120,7 +127,7 @@ export default function TechnicianPage() {
     } catch {
       setLogStatus("Network error while saving log.");
     } finally {
-      setBusy(false);
+      setSavingLog(false);
     }
   };
 
@@ -177,16 +184,21 @@ export default function TechnicianPage() {
           </Button>
         </div>
 
-        {node && <ESP32NodeCard node={node} />}
+        {nodesLoading && !node ? (
+          <ESP32NodeCardSkeleton />
+        ) : (
+          node && <ESP32NodeCard node={node} />
+        )}
 
         <div className="space-y-2">
           <Button
             variant="primary"
             fullWidth
+            loading={pinging}
             disabled={busy || !node || !isStaff}
             onClick={() => void handlePing()}
           >
-            Run connection test
+            {pinging ? "Testing connection..." : "Run connection test"}
           </Button>
           {testResult && (
             <p role="status" className="font-mono text-xs text-text-link">
@@ -245,10 +257,11 @@ export default function TechnicianPage() {
           <Button
             variant="primary"
             fullWidth
+            loading={savingLog}
             disabled={busy || !node || !isStaff}
             onClick={() => void handleSaveLog()}
           >
-            {busy ? "Saving..." : "Save maintenance log"}
+            {savingLog ? "Saving..." : "Save maintenance log"}
           </Button>
 
           {logStatus && (

@@ -13,6 +13,9 @@ import {
   AppShell,
   Button,
   FilterChip,
+  ListRowSkeleton,
+  SkeletonBlock,
+  SkeletonRegion,
   SourceTag,
   WQIBadge,
 } from "@/frontend/components";
@@ -88,6 +91,7 @@ export default function SatellitePage() {
   const [search, setSearch] = React.useState("");
   const [sourceFilter, setSourceFilter] = React.useState<SourceFilter>("all");
   const [loading, setLoading] = React.useState(true);
+  const [loadedImageUrl, setLoadedImageUrl] = React.useState<string | null>(null);
   const [syncing, setSyncing] = React.useState(false);
   const [resyncingOne, setResyncingOne] = React.useState(false);
   const [zoomPreset, setZoomPreset] = React.useState<ZoomPreset>("wide");
@@ -314,15 +318,26 @@ export default function SatellitePage() {
               </div>
 
               {activeImageUrl ? (
-                <div className="overflow-hidden rounded-lg border border-border-default bg-bg-surface">
+                <div className="relative overflow-hidden rounded-lg border border-border-default bg-bg-surface">
+                  {loadedImageUrl !== activeImageUrl && (
+                    <SkeletonBlock className="absolute inset-0 aspect-[16/10] w-full rounded-none" />
+                  )}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     key={`${activeObs?.waterBodyId}-${activeObs?.acquiredDate}-${layer}-${activeImageUrl}`}
                     src={activeImageUrl}
                     alt={`${activeObs?.waterBodyName ?? "Water body"} ${layer} Sentinel-2 overlay`}
-                    className="aspect-[16/10] w-full bg-[#0F172A]/5 object-contain"
+                    onLoad={() => setLoadedImageUrl(activeImageUrl)}
+                    onError={() => setLoadedImageUrl(activeImageUrl)}
+                    className={`aspect-[16/10] w-full bg-[#0F172A]/5 object-contain transition-opacity duration-200 ${
+                      loadedImageUrl === activeImageUrl ? "opacity-100" : "opacity-0"
+                    }`}
                   />
                 </div>
+              ) : loading ? (
+                <SkeletonRegion label="Loading Sentinel-2 preview">
+                  <SkeletonBlock className="aspect-[16/10] w-full rounded-lg" />
+                </SkeletonRegion>
               ) : (
                 <div
                   className={`flex aspect-[16/10] w-full items-center justify-center rounded-lg ${legend.tint} transition-colors`}
@@ -330,9 +345,7 @@ export default function SatellitePage() {
                   <span className="rounded-lg bg-bg-surface/95 px-4 py-2 text-sm font-medium text-text-primary shadow-sm">
                     {activeObs
                       ? `${activeObs.waterBodyName} · ${layer} (${activeObs.acquiredLabel}) — click Sync CDSE to fetch PNG`
-                      : loading
-                        ? "Loading Sentinel-2 preview..."
-                        : "No imagery synced yet"}
+                      : "No imagery synced yet"}
                   </span>
                 </div>
               )}
@@ -537,9 +550,11 @@ export default function SatellitePage() {
             {/* Scrollable Compact Rows */}
             <div className="min-h-0 flex-1 divide-y divide-border-default overflow-y-auto">
               {loading && allObservations.length === 0 ? (
-                <div className="p-4 text-xs text-text-secondary">
-                  Loading water bodies...
-                </div>
+                <SkeletonRegion label="Loading satellite water bodies">
+                  {Array.from({ length: 7 }).map((_, idx) => (
+                    <ListRowSkeleton key={idx} />
+                  ))}
+                </SkeletonRegion>
               ) : filteredObservations.length === 0 ? (
                 <div className="p-4 text-xs text-text-secondary">
                   No water bodies match your filter.

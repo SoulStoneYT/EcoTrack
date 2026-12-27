@@ -4,10 +4,14 @@ import * as React from "react";
 import Link from "next/link";
 import {
   AlertCard,
+  AlertCardSkeleton,
   AppShell,
+  ComplianceAndRemediationSkeleton,
   FilterChip,
   ListRow,
+  ListRowSkeleton,
   RemediationPlanPanel,
+  SkeletonRegion,
   StandardsComplianceCard,
   StatusBadge,
 } from "@/frontend/components";
@@ -84,9 +88,14 @@ export default function AlertsPage() {
         </div>
 
         {loading ? (
-          <div className="rounded-lg border border-border-default bg-bg-surface p-6 text-sm text-text-secondary">
-            Loading alerts...
-          </div>
+          <SkeletonRegion label="Loading alerts" className="space-y-4">
+            <AlertCardSkeleton />
+            <AlertCardSkeleton />
+            <ComplianceAndRemediationSkeleton rows={3} />
+            <div className="rounded-lg border border-border-default bg-bg-surface">
+              <ListRowSkeleton />
+            </div>
+          </SkeletonRegion>
         ) : (
           <>
             {filter !== "recovery" && (

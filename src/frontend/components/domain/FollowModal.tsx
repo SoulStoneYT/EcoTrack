@@ -215,7 +215,7 @@ export function FollowModal({
                   </Dialog.Close>
                   <Button
                     variant="primary"
-                    disabled={saving}
+                    loading={saving}
                     onClick={() => void handleSave()}
                   >
                     {saving ? "Saving..." : "Save & follow"}

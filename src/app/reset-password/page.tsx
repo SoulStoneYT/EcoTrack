@@ -7,6 +7,7 @@ import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { createClient } from "@/backend/supabase/client";
 import {
   AppShell,
+  AuthCardSkeleton,
   Button,
   PasswordField,
   PasswordStrengthMeter,
@@ -94,9 +95,7 @@ export default function ResetPasswordPage() {
     <AppShell>
       <div className="mx-auto max-w-[520px] px-4 py-10 md:px-6 md:py-16">
         {checkingSession ? (
-          <div className="rounded-xl border border-border-default bg-bg-surface p-8 text-center text-sm text-text-secondary">
-            Verifying reset link...
-          </div>
+          <AuthCardSkeleton fields={2} />
         ) : updated ? (
           <div className="rounded-xl border border-border-default bg-bg-surface p-6 shadow-md space-y-5 md:p-8">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-status-good-bg text-status-good-fg">

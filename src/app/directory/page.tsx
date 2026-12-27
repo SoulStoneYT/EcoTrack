@@ -5,9 +5,12 @@ import Link from "next/link";
 import {
   AppShell,
   DataTable,
+  DataTableSkeleton,
   FilterChip,
   ListRow,
+  ListRowSkeleton,
   SearchField,
+  SkeletonRegion,
   SourceTag,
   StatusBadge,
 } from "@/frontend/components";
@@ -90,9 +93,23 @@ export default function DirectoryPage() {
         </div>
 
         {loading ? (
-          <div className="rounded-lg border border-border-default bg-bg-surface p-6 text-sm text-text-secondary">
-            Loading water bodies directory...
-          </div>
+          <>
+            <SkeletonRegion
+              label="Loading water bodies directory"
+              className="rounded-lg border border-border-default bg-bg-surface md:hidden"
+            >
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <ListRowSkeleton key={idx} />
+              ))}
+            </SkeletonRegion>
+            <div className="hidden md:block">
+              <DataTableSkeleton
+                columns={5}
+                rows={8}
+                label="Loading water bodies directory"
+              />
+            </div>
+          </>
         ) : (
           <>
             <div className="rounded-lg border border-border-default bg-bg-surface md:hidden">

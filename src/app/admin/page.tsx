@@ -1,7 +1,9 @@
+import * as React from "react";
 import {
   AlertCard,
   AppShell,
   ListRow,
+  ListRowSkeleton,
   StatusBadge,
   WaterMap,
 } from "@/frontend/components";
@@ -14,12 +16,45 @@ import { getTier2Status } from "@/backend/services/genai";
 
 export const instant = false;
 
+async function MlWorkerStatusRow() {
+  const mlStatus = await pingMlService();
+  return (
+    <ListRow
+      title="Tier-1 ML Worker (WQI + Isolation Forest)"
+      description={
+        mlStatus === "online"
+          ? "FastAPI connected · WQI & Isolation Forest active"
+          : mlStatus === "offline"
+            ? "FastAPI sleeping or unreachable · fallback active"
+            : "Fallback active · set ML_SERVICE_URL to enable FastAPI"
+      }
+      trailing={
+        <StatusBadge
+          status={
+            mlStatus === "online"
+              ? "good"
+              : mlStatus === "offline"
+                ? "warning"
+                : "info"
+          }
+          label={
+            mlStatus === "online"
+              ? "Active"
+              : mlStatus === "offline"
+                ? "Sleeping"
+                : "Fallback"
+          }
+        />
+      }
+    />
+  );
+}
+
 export default async function AdminOverviewPage() {
-  const [waterBodies, nodes, alerts, mlStatus] = await Promise.all([
+  const [waterBodies, nodes, alerts] = await Promise.all([
     listWaterBodies(),
     listEsp32Nodes(),
     listAlerts({ limit: 4 }),
-    pingMlService(),
   ]);
   const tier2Status = getTier2Status();
   const cdseConfigured = Boolean(
@@ -72,34 +107,9 @@ export default async function AdminOverviewPage() {
               description={`${waterBodies.length} water bodies · ${nodes.length} nodes synced`}
               trailing={<StatusBadge status="good" label="Healthy" />}
             />
-            <ListRow
-              title="Tier-1 ML Worker (WQI + Isolation Forest)"
-              description={
-                mlStatus === "online"
-                  ? "FastAPI connected · WQI & Isolation Forest active"
-                  : mlStatus === "offline"
-                    ? "FastAPI sleeping or unreachable · fallback active"
-                    : "Fallback active · set ML_SERVICE_URL to enable FastAPI"
-              }
-              trailing={
-                <StatusBadge
-                  status={
-                    mlStatus === "online"
-                      ? "good"
-                      : mlStatus === "offline"
-                        ? "warning"
-                        : "info"
-                  }
-                  label={
-                    mlStatus === "online"
-                      ? "Active"
-                      : mlStatus === "offline"
-                        ? "Sleeping"
-                        : "Fallback"
-                  }
-                />
-              }
-            />
+            <React.Suspense fallback={<ListRowSkeleton />}>
+              <MlWorkerStatusRow />
+            </React.Suspense>
             <ListRow
               title="Tier-2 GenAI Core (CPCB/WHO + Remediation)"
               description={

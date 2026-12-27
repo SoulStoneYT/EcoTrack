@@ -7,8 +7,10 @@ import { ArrowLeft, MailCheck } from "lucide-react";
 import { createClient } from "@/backend/supabase/client";
 import {
   AppShell,
+  AuthCardSkeleton,
   Button,
   FormField,
+  SkeletonBlock,
 } from "@/frontend/components";
 
 const RESEND_COOLDOWN_SEC = 60;
@@ -170,10 +172,9 @@ export default function ForgotPasswordPage() {
     <AppShell>
       <React.Suspense
         fallback={
-          <div className="mx-auto max-w-[520px] px-4 py-12 md:px-6">
-            <div className="rounded-xl border border-border-default bg-bg-surface p-8 text-center text-sm text-text-secondary">
-              Loading password recovery...
-            </div>
+          <div className="mx-auto max-w-[520px] space-y-6 px-4 py-10 md:px-6 md:py-16">
+            <SkeletonBlock className="h-4 w-32" />
+            <AuthCardSkeleton fields={1} />
           </div>
         }
       >

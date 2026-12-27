@@ -14,6 +14,8 @@ import {
 } from "recharts";
 import { FilterChip } from "@/frontend/components/ui/Chips";
 import { StatusBadge } from "@/frontend/components/ui/StatusBadge";
+import { ChartPlotSkeleton } from "@/frontend/components/skeletons/DomainSkeletons";
+import { RefetchOverlay } from "@/frontend/components/skeletons/SkeletonPrimitives";
 import type { SeriesPoint } from "@/backend/services/waterBodies";
 
 type Parameter = "TDS" | "Turbidity" | "Temp.";
@@ -114,7 +116,8 @@ export function ChartCard({
   const [customFrom, setCustomFrom] = React.useState("");
   const [customTo, setCustomTo] = React.useState("");
   const [liveSeries, setLiveSeries] = React.useState<SeriesPoint[] | null>(null);
-  const [loading, setLoading] = React.useState(false);
+  const [loading, setLoading] = React.useState(Boolean(waterBodySlug));
+  const [hasLoadedOnce, setHasLoadedOnce] = React.useState(!waterBodySlug);
   const [pinnedPoint, setPinnedPoint] = React.useState<ChartRow | null>(null);
 
   const gradientId = React.useId().replace(/:/g, "");
@@ -142,13 +145,19 @@ export function ChartCard({
         if (active) setLiveSeries(null);
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          setHasLoadedOnce(true);
+        }
       });
 
     return () => {
       active = false;
     };
   }, [waterBodySlug, range, customFrom, customTo]);
+
+  const isInitialLoading = Boolean(waterBodySlug) && loading && !hasLoadedOnce;
+  const isRefetching = Boolean(waterBodySlug) && loading && hasLoadedOnce;
 
   const rawPoints =
     liveSeries && liveSeries.length > 0 ? liveSeries : FALLBACK_SERIES;
@@ -263,7 +272,11 @@ export function ChartCard({
       </div>
 
       {/* Interactive Recharts AreaChart */}
-      <div className="h-64 w-full min-w-0">
+      {isInitialLoading ? (
+        <ChartPlotSkeleton heightClass="h-64" />
+      ) : (
+        <RefetchOverlay active={isRefetching} label="Updating chart..." className="h-64 w-full min-w-0">
+          <div className="h-64 w-full min-w-0">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart
             data={chartData}
@@ -404,7 +417,9 @@ export function ChartCard({
             />
           </AreaChart>
         </ResponsiveContainer>
-      </div>
+          </div>
+        </RefetchOverlay>
+      )}
 
       {/* Pinned point inspector (shows all 3 metrics when a point is clicked) */}
       {pinnedPoint && (

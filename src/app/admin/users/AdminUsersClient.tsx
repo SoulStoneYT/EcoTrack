@@ -7,12 +7,15 @@ import {
   AppShell,
   Button,
   DataTable,
+  DataTableSkeleton,
   EmptyState,
   ErrorBanner,
   FilterChip,
   FormField,
-  LoadingSkeleton,
+  InspectorDrawerSkeleton,
+  RefetchOverlay,
   SearchField,
+  StatCardSkeleton,
   StatusBadge,
 } from "@/frontend/components";
 import { AdminNav } from "@/frontend/components/layout/AdminNav";
@@ -186,6 +189,17 @@ export default function AdminUsersPage() {
         </div>
 
         {/* KPI Strip */}
+        {loading && users.length === 0 ? (
+          <section
+            aria-label="Loading account role counts"
+            className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6"
+          >
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+          </section>
+        ) : (
         <section
           aria-label="Account role counts"
           className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6"
@@ -209,6 +223,7 @@ export default function AdminUsersPage() {
             </div>
           ))}
         </section>
+        )}
 
         {errorMsg && <ErrorBanner title="Request error" message={errorMsg} onRetry={loadUsers} />}
 
@@ -237,8 +252,12 @@ export default function AdminUsersPage() {
               )}
             </div>
 
-            {loading ? (
-              <LoadingSkeleton rows={4} />
+            {loading && users.length === 0 ? (
+              <DataTableSkeleton
+                columns={4}
+                rows={6}
+                label="Loading user accounts"
+              />
             ) : users.length === 0 ? (
               <EmptyState
                 title="No matching user accounts"
@@ -250,6 +269,7 @@ export default function AdminUsersPage() {
                 }}
               />
             ) : (
+              <RefetchOverlay active={loading} label="Filtering...">
               <DataTable<AdminUserRow>
                 caption="User accounts and roles"
                 rows={users}
@@ -297,10 +317,14 @@ export default function AdminUsersPage() {
                   },
                 ]}
               />
+              </RefetchOverlay>
             )}
           </div>
 
           {/* Right Column: User Detail & Role Drawer */}
+          {loading && !selected ? (
+            <InspectorDrawerSkeleton actions={3} />
+          ) : (
           <aside className="min-w-0 h-fit rounded-lg border border-border-default bg-bg-surface p-6 space-y-5">
             {selected ? (
               <>
@@ -366,8 +390,8 @@ export default function AdminUsersPage() {
                 <Button
                   variant="primary"
                   fullWidth
+                  loading={saving}
                   disabled={
-                    saving ||
                     draftRole === selected.role ||
                     (isSelf && draftRole !== "Admin")
                   }
@@ -397,6 +421,7 @@ export default function AdminUsersPage() {
               </p>
             )}
           </aside>
+          )}
         </div>
       </div>
     </AppShell>

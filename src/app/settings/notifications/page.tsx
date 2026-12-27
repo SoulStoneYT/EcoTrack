@@ -8,6 +8,10 @@ import {
   Checkbox,
   RadioGroup,
   RadioItem,
+  SkeletonBadge,
+  SkeletonBlock,
+  SkeletonButton,
+  SkeletonRegion,
   Toggle,
 } from "@/frontend/components";
 import { useUserRole } from "@/frontend/context/RoleContext";
@@ -22,6 +26,8 @@ export default function NotificationSettingsPage() {
   const [inSite, setInSite] = React.useState(true);
   const [digest, setDigest] = React.useState<"instant" | "daily">("instant");
   const [saving, setSaving] = React.useState(false);
+  const [wbLoading, setWbLoading] = React.useState(true);
+  const [loadedPrefsForId, setLoadedPrefsForId] = React.useState<string | null>(null);
   const [savedMsg, setSavedMsg] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -32,7 +38,10 @@ export default function NotificationSettingsPage() {
       .then((data: { items?: WaterBody[] }) => {
         if (active) setWaterBodies(data.items ?? []);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (active) setWbLoading(false);
+      });
 
     if (profile) {
       fetch("/api/preferences")
@@ -51,13 +60,18 @@ export default function NotificationSettingsPage() {
           );
           setFollowedIds(ids);
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          if (active) setLoadedPrefsForId(profile.id);
+        });
     }
 
     return () => {
       active = false;
     };
   }, [profile]);
+
+  const prefsLoading = Boolean(profile && loadedPrefsForId !== profile.id);
 
   const handleToggleLake = async (wbId: string, nextChecked: boolean) => {
     if (!profile) return;
@@ -135,7 +149,33 @@ export default function NotificationSettingsPage() {
           </p>
         </div>
 
-        {!authLoading && !profile ? (
+        {authLoading || (profile && (wbLoading || prefsLoading)) ? (
+          <SkeletonRegion
+            label="Loading notification preferences"
+            className="space-y-6 rounded-lg border border-border-default bg-bg-surface p-6"
+          >
+            <div className="space-y-3">
+              <SkeletonBlock className="h-5 w-24" />
+              <SkeletonBlock className="h-5 w-40" />
+              <SkeletonBlock className="h-5 w-48" />
+            </div>
+            <div className="space-y-3 border-t border-border-default pt-5">
+              <SkeletonBlock className="h-5 w-36" />
+              <SkeletonBlock className="h-5 w-36" />
+              <SkeletonBlock className="h-5 w-32" />
+            </div>
+            <div className="space-y-3 border-t border-border-default pt-5">
+              <SkeletonBlock className="h-5 w-44" />
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <div key={idx} className="flex items-center justify-between gap-4">
+                  <SkeletonBlock className="h-4 w-48" />
+                  <SkeletonBadge width="w-11" height="h-6" />
+                </div>
+              ))}
+            </div>
+            <SkeletonButton width="w-40" />
+          </SkeletonRegion>
+        ) : !profile ? (
           <div className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-4">
             <p className="text-sm text-text-secondary">
               Sign in to customize alert delivery channels and followed water bodies.

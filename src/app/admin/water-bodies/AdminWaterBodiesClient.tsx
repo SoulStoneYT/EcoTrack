@@ -7,6 +7,7 @@ import {
   AppShell,
   Button,
   DataTable,
+  DataTableSkeleton,
   FormField,
   StatusBadge,
 } from "@/frontend/components";
@@ -219,7 +220,7 @@ export default function AdminWaterBodiesClient() {
               required
             />
             <div className="flex justify-end sm:col-span-2 lg:col-span-3">
-              <Button type="submit" variant="primary" disabled={saving}>
+              <Button type="submit" variant="primary" loading={saving}>
                 {saving ? "Saving..." : "Save water body"}
               </Button>
             </div>
@@ -227,19 +228,11 @@ export default function AdminWaterBodiesClient() {
         )}
 
         {loading ? (
-          <div
-            role="status"
-            aria-label="Loading water bodies registry"
-            className="min-h-[420px] space-y-4 rounded-lg border border-border-default bg-bg-surface p-6"
-          >
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="space-y-2 animate-pulse">
-                <div className="h-4 w-1/3 rounded bg-bg-subtle" />
-                <div className="h-3 w-2/3 rounded bg-bg-subtle" />
-              </div>
-            ))}
-            <span className="sr-only">Loading registry...</span>
-          </div>
+          <DataTableSkeleton
+            columns={4}
+            rows={6}
+            label="Loading water bodies registry"
+          />
         ) : (
           <DataTable<WaterBody>
             caption="Admin water bodies registry"
@@ -335,7 +328,7 @@ export default function AdminWaterBodiesClient() {
               </Dialog.Close>
               <Button
                 variant="destructive"
-                disabled={deleting}
+                loading={deleting}
                 onClick={() => void confirmDelete()}
               >
                 {deleting ? "Deleting..." : "Delete water body"}

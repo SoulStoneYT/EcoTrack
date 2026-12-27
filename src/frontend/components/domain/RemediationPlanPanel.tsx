@@ -164,7 +164,7 @@ export function RemediationPlanPanel({
             <Button
               variant="primary"
               size="sm"
-              disabled={busy}
+              loading={busy}
               onClick={() => void runAction("approve")}
             >
               Approve Plan

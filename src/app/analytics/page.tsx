@@ -6,7 +6,11 @@ import {
   AppShell,
   Button,
   ChartCard,
+  ComparisonChartSkeleton,
   FilterChip,
+  SkeletonBadge,
+  SkeletonBlock,
+  SkeletonRegion,
   StatusBadge,
 } from "@/frontend/components";
 import { ComparisonChartCard } from "@/frontend/components/domain/ComparisonChartCard";
@@ -125,9 +129,36 @@ export default function AnalyticsPage() {
         </div>
 
         {loading ? (
-          <div className="rounded-lg border border-border-default bg-bg-surface p-6 text-sm text-text-secondary">
-            Loading live analytics...
-          </div>
+          <SkeletonRegion label="Loading live analytics" className="space-y-6">
+            <ComparisonChartSkeleton />
+            <div className="grid gap-6 lg:grid-cols-2">
+              {Array.from({ length: 2 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="space-y-4 rounded-lg border border-border-default bg-bg-surface p-6"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="space-y-1.5">
+                      <SkeletonBlock className="h-6 w-36" />
+                      <SkeletonBlock className="h-3.5 w-44" />
+                    </div>
+                    <SkeletonBadge width="w-16" />
+                  </div>
+                  <div className="grid grid-cols-3 gap-3">
+                    {Array.from({ length: 3 }).map((__, rIdx) => (
+                      <div
+                        key={rIdx}
+                        className="space-y-1.5 rounded-lg border border-border-default/60 bg-bg-page p-3"
+                      >
+                        <SkeletonBlock className="h-3 w-12" />
+                        <SkeletonBlock className="h-6 w-16" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </SkeletonRegion>
         ) : (
           <div className="space-y-6">
             {viewMode === "overlay" && compared.length >= 2 && (

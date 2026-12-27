@@ -11,6 +11,17 @@ import {
   AuthDivider,
   GoogleSignInButton,
 } from "@/frontend/components/ui/GoogleSignInButton";
+import { AppShell } from "@/frontend/components/layout/AppShell";
+import { AdminNav } from "@/frontend/components/layout/AdminNav";
+import {
+  DataTableSkeleton,
+  InspectorDrawerSkeleton,
+  StatCardSkeleton,
+} from "@/frontend/components/skeletons/DomainSkeletons";
+import {
+  SkeletonBlock,
+  SkeletonRegion,
+} from "@/frontend/components/skeletons/SkeletonPrimitives";
 import { useUserRole } from "@/frontend/context/RoleContext";
 
 /**
@@ -26,12 +37,25 @@ export function AdminAuthGate({ children }: { children: React.ReactNode }) {
 
   if (loading) {
     return (
-      <main
-        id="main-content"
-        className="mx-auto flex min-h-[50vh] max-w-[460px] items-center justify-center px-4 py-16 text-sm text-text-secondary"
-      >
-        Verifying administrator session...
-      </main>
+      <AppShell>
+        <AdminNav />
+        <SkeletonRegion
+          label="Verifying administrator session"
+          className="mx-auto max-w-[1280px] space-y-6 px-4 py-8 md:px-6 xl:px-20"
+        >
+          <SkeletonBlock className="h-9 w-56" />
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+          </div>
+          <div className="grid gap-6 lg:grid-cols-[1fr_400px]">
+            <DataTableSkeleton columns={4} rows={5} label="Loading admin console" />
+            <InspectorDrawerSkeleton />
+          </div>
+        </SkeletonRegion>
+      </AppShell>
     );
   }
 
@@ -140,7 +164,7 @@ export function AdminAuthGate({ children }: { children: React.ReactNode }) {
                 {error}
               </p>
             )}
-            <Button type="submit" variant="primary" fullWidth disabled={submitting}>
+            <Button type="submit" variant="primary" fullWidth loading={submitting}>
               {submitting ? "Signing in..." : "Sign in to Admin Console"}
             </Button>
             <AuthDivider />

@@ -4,9 +4,13 @@ import * as React from "react";
 import Link from "next/link";
 import {
   AlertCard,
+  AlertCardSkeleton,
   AppShell,
   LakeCard,
+  LakeCardSkeleton,
   ReportCard,
+  ReportCardSkeleton,
+  SkeletonRegion,
 } from "@/frontend/components";
 import { useUserRole } from "@/frontend/context/RoleContext";
 import type {
@@ -85,9 +89,13 @@ export default function DashboardPage() {
                   : "Featured water bodies (follow lakes to personalize)"}
               </h2>
               {loading ? (
-                <div className="rounded-lg border border-border-default bg-bg-surface p-6 text-sm text-text-secondary">
-                  Loading dashboard...
-                </div>
+                <SkeletonRegion
+                  label="Loading dashboard water bodies"
+                  className="grid gap-6 sm:grid-cols-2"
+                >
+                  <LakeCardSkeleton variant="elevated" />
+                  <LakeCardSkeleton />
+                </SkeletonRegion>
               ) : (
                 <div className="grid gap-6 sm:grid-cols-2">
                   {followed.map((wb, idx) => (
@@ -101,13 +109,22 @@ export default function DashboardPage() {
               )}
             </section>
 
-            {reports[0] && (
+            {loading ? (
               <section className="space-y-4">
                 <h2 className="font-display text-xl font-semibold text-text-primary">
                   Saved reports
                 </h2>
-                <ReportCard report={reports[0]} />
+                <ReportCardSkeleton />
               </section>
+            ) : (
+              reports[0] && (
+                <section className="space-y-4">
+                  <h2 className="font-display text-xl font-semibold text-text-primary">
+                    Saved reports
+                  </h2>
+                  <ReportCard report={reports[0]} />
+                </section>
+              )
             )}
           </div>
 
@@ -122,11 +139,20 @@ export default function DashboardPage() {
             </div>
 
             <div className="space-y-3">
-              {alerts.map((alert) => (
-                <AlertCard key={alert.id} alert={alert} />
-              ))}
-              {!loading && alerts.length === 0 && (
-                <p className="text-sm text-text-secondary">No active alerts.</p>
+              {loading ? (
+                <SkeletonRegion label="Loading alerts" className="space-y-3">
+                  <AlertCardSkeleton />
+                  <AlertCardSkeleton />
+                </SkeletonRegion>
+              ) : (
+                <>
+                  {alerts.map((alert) => (
+                    <AlertCard key={alert.id} alert={alert} />
+                  ))}
+                  {alerts.length === 0 && (
+                    <p className="text-sm text-text-secondary">No active alerts.</p>
+                  )}
+                </>
               )}
             </div>
 
