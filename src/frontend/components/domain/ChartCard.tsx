@@ -234,7 +234,7 @@ export function ChartCard({
         <button
           type="button"
           onClick={handleExportCsv}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-border-default px-2.5 py-1.5 text-xs font-medium text-text-secondary hover:border-text-primary hover:text-text-primary transition-colors cursor-pointer"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-border-default px-3 py-1.5 text-xs font-medium text-text-secondary hover:border-text-primary hover:text-text-primary transition-colors cursor-pointer md:min-h-0 md:px-2.5"
         >
           <Download className="h-3.5 w-3.5" aria-hidden />
           <span>CSV</span>
@@ -477,7 +477,7 @@ export function ChartCard({
               }}
               aria-pressed={range === r}
               className={[
-                "inline-flex min-h-[36px] items-center rounded px-2.5 text-xs font-medium cursor-pointer transition-colors md:min-h-[32px]",
+                "inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded px-2.5 text-xs font-medium cursor-pointer transition-colors md:min-h-[32px] md:min-w-0",
                 range === r
                   ? "bg-bg-subtle text-text-link font-semibold"
                   : "text-text-secondary hover:bg-bg-subtle/60 hover:text-text-primary",

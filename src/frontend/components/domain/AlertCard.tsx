@@ -2,8 +2,15 @@ import * as React from "react";
 import Link from "next/link";
 import type { AlertItem } from "@/frontend/data/mock-ecotrack";
 
-export function AlertCard({ alert }: { alert: AlertItem }) {
+export function AlertCard({
+  alert,
+  headingAs = "h3",
+}: {
+  alert: AlertItem;
+  headingAs?: "h2" | "h3";
+}) {
   const isCritical = alert.severity === "critical";
+  const Heading = headingAs;
 
   return (
     <article
@@ -23,13 +30,13 @@ export function AlertCard({ alert }: { alert: AlertItem }) {
           {alert.mlAnomaly.model} · {alert.mlAnomaly.label}
         </div>
       )}
-      <h3
+      <Heading
         className={`text-sm font-medium ${
           isCritical ? "text-status-critical-fg" : "text-status-warning-fg"
         }`}
       >
         {alert.title}
-      </h3>
+      </Heading>
       <p className="text-sm text-text-primary leading-relaxed">{alert.body}</p>
       {alert.mlAnomaly && (
         <p

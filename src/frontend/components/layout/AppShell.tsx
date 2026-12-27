@@ -166,7 +166,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="mx-auto flex min-h-14 max-w-[1280px] flex-wrap items-center justify-between gap-2 px-4 py-2 md:min-h-16 md:flex-nowrap md:gap-4 md:px-6 md:py-0 xl:px-20">
           <Link
             href="/"
-            className={`flex min-w-0 items-center gap-2.5 font-display text-lg font-bold tracking-tight text-text-on-brand ${DARK_FOCUS}`}
+            className={`flex min-h-[44px] min-w-0 items-center gap-2.5 font-display text-lg font-bold tracking-tight text-text-on-brand ${DARK_FOCUS}`}
           >
             <span
               className="h-6 w-6 shrink-0 rounded-full bg-brand-accent"

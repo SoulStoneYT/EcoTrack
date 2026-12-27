@@ -92,7 +92,7 @@ export default function AlertsPage() {
             {filter !== "recovery" && (
               <div className="space-y-4">
                 {visibleAlerts.map((alert) => (
-                  <AlertCard key={alert.id} alert={alert} />
+                  <AlertCard key={alert.id} alert={alert} headingAs="h2" />
                 ))}
                 {visibleAlerts.length === 0 && (
                   <div className="rounded-lg border border-border-default bg-bg-surface p-6 text-sm text-text-secondary">

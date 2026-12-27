@@ -97,7 +97,7 @@ export const PasswordField = React.forwardRef<HTMLInputElement, PasswordFieldPro
             aria-label={visible ? "Hide password" : "Show password"}
             aria-pressed={visible}
             disabled={props.disabled}
-            className="absolute right-1.5 inline-flex h-8 w-8 items-center justify-center rounded-md text-text-secondary hover:bg-bg-subtle hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="absolute right-0 inline-flex h-11 w-11 items-center justify-center rounded-md text-text-secondary hover:bg-bg-subtle hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer md:right-1.5 md:h-8 md:w-8"
           >
             {visible ? (
               <EyeOff className="h-4 w-4" aria-hidden />

@@ -18,9 +18,9 @@ export function EmptyState({
       <div className="flex h-12 w-12 items-center justify-center rounded-full bg-bg-subtle text-text-secondary">
         <Inbox className="h-6 w-6" aria-hidden />
       </div>
-      <h3 className="mt-4 font-display text-lg font-semibold text-text-primary">
+      <h2 className="mt-4 font-display text-lg font-semibold text-text-primary">
         {title}
-      </h3>
+      </h2>
       <p className="mt-1 max-w-sm text-sm text-text-secondary">{description}</p>
       {actionLabel && onAction && (
         <Button variant="secondary" size="sm" className="mt-4" onClick={onAction}>
@@ -69,9 +69,9 @@ export function ErrorBanner({
           aria-hidden
         />
         <div>
-          <h3 className="text-sm font-medium text-status-critical-fg">
+          <h2 className="text-sm font-medium text-status-critical-fg">
             {title}
-          </h3>
+          </h2>
           <p className="text-xs text-text-primary">{message}</p>
         </div>
       </div>

@@ -6,9 +6,9 @@ export function ESP32NodeCard({ node }: { node: Esp32Node }) {
   return (
     <article className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-mono text-lg font-bold text-text-primary">
+        <h2 className="font-mono text-lg font-bold text-text-primary">
           {node.id}
-        </h3>
+        </h2>
         <StatusBadge
           status={node.status === "good" ? "good" : node.status}
           label={node.status === "good" ? "Online" : node.status}

@@ -16,7 +16,7 @@ function ExploreContent({ initialQuery }: { initialQuery: string }) {
   const [waterBodies, setWaterBodies] = React.useState<WaterBody[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [query, setQuery] = React.useState(initialQuery);
-  const [filter, setFilter] = React.useState<"all" | "good" | "iot">("all");
+  const [filter, setFilter] = React.useState<"all" | "good" | "iot" | "sat">("all");
   const [selectedId, setSelectedId] = React.useState<string>("");
 
   React.useEffect(() => {
@@ -44,7 +44,9 @@ function ExploreContent({ initialQuery }: { initialQuery: string }) {
         ? true
         : filter === "good"
           ? wb.status === "good"
-          : wb.sourceType !== "Satellite only";
+          : filter === "iot"
+            ? wb.sourceType !== "Satellite only"
+            : wb.sourceType === "Satellite only";
     const matchesQuery =
       !query.trim() ||
       wb.name.toLowerCase().includes(query.toLowerCase()) ||
@@ -65,7 +67,7 @@ function ExploreContent({ initialQuery }: { initialQuery: string }) {
               <p className="mt-1 text-sm text-text-secondary">
                 {loading
                   ? "Loading monitored zones..."
-                  : `${filtered.length} monitored · Mumbai, Maharashtra`}
+                  : `${filtered.length} monitored · Maharashtra`}
               </p>
             </div>
 
@@ -91,6 +93,9 @@ function ExploreContent({ initialQuery }: { initialQuery: string }) {
               <FilterChip active={filter === "iot"} onClick={() => setFilter("iot")}>
                 IoT sensor
               </FilterChip>
+              <FilterChip active={filter === "sat"} onClick={() => setFilter("sat")}>
+                Sat only
+              </FilterChip>
             </div>
 
             <div className="space-y-3">
@@ -99,6 +104,8 @@ function ExploreContent({ initialQuery }: { initialQuery: string }) {
                 const readingLine = wb.readings[0]
                   ? `TDS ${wb.readings[0].value} ${wb.readings[0].unit} · ${wb.updatedAt}`
                   : `Water extent ${wb.satellite.waterExtentHa} · ${wb.updatedAt}`;
+                const badgeText =
+                  wb.wqi > 0 ? `WQI ${wb.wqi}` : "Sat only";
                 return (
                   <button
                     key={wb.id}
@@ -112,11 +119,16 @@ function ExploreContent({ initialQuery }: { initialQuery: string }) {
                         : "border border-border-default hover:border-border-strong",
                     ].join(" ")}
                   >
-                    <div className="font-display text-base font-medium text-text-primary">
-                      {wb.name}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="font-display text-base font-medium text-text-primary">
+                        {wb.name}
+                      </div>
+                      <span className="shrink-0 rounded-full border border-border-default bg-bg-subtle px-2 py-0.5 font-mono text-[10px] font-medium text-text-secondary">
+                        {badgeText}
+                      </span>
                     </div>
                     <div className="mt-0.5 text-sm text-text-secondary">
-                      {wb.location} · {wb.sourceType} · {wb.status.toUpperCase()}
+                      {wb.location} · {wb.sourceType}
                     </div>
                     <div className="mt-1 font-mono text-xs text-text-link">
                       {readingLine}
@@ -137,7 +149,7 @@ function ExploreContent({ initialQuery }: { initialQuery: string }) {
 
             {selectedLake && (
               <div className="mt-4 lg:absolute lg:bottom-10 lg:left-10 lg:mt-0 lg:w-72">
-                <LakeCard waterBody={selectedLake} variant="elevated" />
+                <LakeCard waterBody={selectedLake} variant="elevated" headingAs="h2" />
               </div>
             )}
           </div>

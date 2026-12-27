@@ -55,11 +55,11 @@ export default async function WaterBodyDetailPage({
       <div className="mx-auto max-w-[1280px] space-y-10 px-4 py-8 md:px-6 xl:px-20">
         {/* Breadcrumb */}
         <nav aria-label="Breadcrumb" className="text-sm text-text-secondary">
-          <Link href="/" className="text-text-link hover:underline">
+          <Link href="/" className="text-text-link underline underline-offset-2 hover:text-text-primary">
             Home
           </Link>{" "}
           /{" "}
-          <Link href="/explore" className="text-text-link hover:underline">
+          <Link href="/explore" className="text-text-link underline underline-offset-2 hover:text-text-primary">
             Explore
           </Link>{" "}
           / <span className="text-text-primary">{wb.name}</span>

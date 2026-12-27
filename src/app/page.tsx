@@ -55,6 +55,20 @@ export default function HomePage() {
     };
   }, []);
 
+  const featuredLakes = React.useMemo(() => {
+    return [...waterBodies]
+      .sort((a, b) => {
+        const aIot = a.sourceType !== "Satellite only" ? 0 : 1;
+        const bIot = b.sourceType !== "Satellite only" ? 0 : 1;
+        if (aIot !== bIot) return aIot - bIot;
+        const aHasWqi = a.wqi > 0 ? 0 : 1;
+        const bHasWqi = b.wqi > 0 ? 0 : 1;
+        if (aHasWqi !== bHasWqi) return aHasWqi - bHasWqi;
+        return b.wqi - a.wqi;
+      })
+      .slice(0, 3);
+  }, [waterBodies]);
+
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     router.push(query.trim() ? `/explore?q=${encodeURIComponent(query)}` : "/explore");
@@ -123,26 +137,41 @@ export default function HomePage() {
 
           {/* Featured Water Bodies */}
           <section className="space-y-4">
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="font-display text-2xl font-semibold text-text-primary">
-                Featured water bodies
-              </h2>
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 className="font-display text-2xl font-semibold text-text-primary">
+                  Featured water bodies
+                </h2>
+                {waterBodies.length > 0 && (
+                  <p className="mt-0.5 text-sm text-text-secondary">
+                    Showing {featuredLakes.length} of {waterBodies.length} monitored water bodies
+                  </p>
+                )}
+              </div>
               <Link
                 href="/directory"
                 className="text-sm font-medium text-text-link hover:underline"
               >
-                See all
+                Directory →
               </Link>
             </div>
-            {waterBodies.length > 0 ? (
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {waterBodies.map((wb, i) => (
-                  <LakeCard
-                    key={wb.id}
-                    waterBody={wb}
-                    variant={i === 0 ? "elevated" : "default"}
-                  />
-                ))}
+            {featuredLakes.length > 0 ? (
+              <div className="space-y-5">
+                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                  {featuredLakes.map((wb) => (
+                    <LakeCard key={wb.id} waterBody={wb} />
+                  ))}
+                </div>
+                {waterBodies.length > 3 && (
+                  <div className="flex justify-center">
+                    <Link
+                      href="/explore"
+                      className="inline-flex h-[42px] items-center justify-center rounded-lg border border-text-primary bg-bg-surface px-[22px] text-sm font-medium text-text-primary transition-colors hover:bg-text-primary/5"
+                    >
+                      Explore all {waterBodies.length} water bodies →
+                    </Link>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="rounded-lg border border-border-default bg-bg-surface p-6 text-sm text-text-secondary">

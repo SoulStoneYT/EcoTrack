@@ -146,7 +146,12 @@ export function ComparisonChartCard({
               }}
               formatter={(value) => [`${value ?? "—"} ${cfg.unit}`, ""]}
             />
-            <Legend wrapperStyle={{ fontSize: "12px" }} />
+            <Legend
+              wrapperStyle={{ fontSize: "12px", color: "var(--text-primary)" }}
+              formatter={(value) => (
+                <span className="text-text-primary">{value}</span>
+              )}
+            />
             <Line
               type="monotone"
               dataKey="a"

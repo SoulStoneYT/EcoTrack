@@ -364,7 +364,7 @@ export default function SatellitePage() {
                           href={activeImageUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-text-link hover:underline"
+                          className="inline-flex min-h-[44px] items-center gap-1 text-text-link underline underline-offset-2 md:min-h-0 md:no-underline md:hover:underline"
                         >
                           <span>Full image</span>
                           <ExternalLink className="h-3 w-3" aria-hidden />
@@ -377,8 +377,8 @@ export default function SatellitePage() {
                         <button
                           type="button"
                           onClick={() => stepLake(-1)}
-                          aria-label="Previous water body"
-                          className="inline-flex h-8 items-center gap-1 rounded-md border border-border-default bg-bg-surface px-2.5 text-xs font-medium text-text-primary transition-colors hover:bg-bg-subtle cursor-pointer"
+                          aria-label="Prev water body"
+                          className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-border-default bg-bg-surface px-3 text-xs font-medium text-text-primary transition-colors hover:bg-bg-subtle cursor-pointer md:min-h-0 md:h-8 md:px-2.5"
                         >
                           <ChevronLeft className="h-3.5 w-3.5" aria-hidden />
                           <span>Prev</span>
@@ -390,7 +390,7 @@ export default function SatellitePage() {
                           type="button"
                           onClick={() => stepLake(1)}
                           aria-label="Next water body"
-                          className="inline-flex h-8 items-center gap-1 rounded-md border border-border-default bg-bg-surface px-2.5 text-xs font-medium text-text-primary transition-colors hover:bg-bg-subtle cursor-pointer"
+                          className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-border-default bg-bg-surface px-3 text-xs font-medium text-text-primary transition-colors hover:bg-bg-subtle cursor-pointer md:min-h-0 md:h-8 md:px-2.5"
                         >
                           <span>Next</span>
                           <ChevronRight className="h-3.5 w-3.5" aria-hidden />
@@ -495,7 +495,7 @@ export default function SatellitePage() {
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search lakes..."
                   aria-label="Search satellite water bodies"
-                  className="h-9 w-full rounded-lg border border-border-default bg-bg-page pl-8 pr-8 text-xs text-text-primary placeholder:text-text-secondary focus:outline-none focus:ring-2 focus:ring-text-primary"
+                  className="h-11 w-full rounded-lg border border-border-default bg-bg-page pl-8 pr-11 text-xs text-text-primary placeholder:text-text-secondary focus:outline-none focus:ring-2 focus:ring-text-primary md:h-9 md:pr-8"
                 />
                 {search && (
                   <button
@@ -522,7 +522,7 @@ export default function SatellitePage() {
                     type="button"
                     onClick={() => setSourceFilter(tab.key)}
                     className={[
-                      "rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                      "inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border px-3 py-1 text-[11px] font-medium transition-colors cursor-pointer md:min-h-0 md:min-w-0 md:px-2.5",
                       sourceFilter === tab.key
                         ? "border-text-primary bg-text-primary text-bg-surface"
                         : "border-border-default bg-bg-surface text-text-secondary hover:text-text-primary",

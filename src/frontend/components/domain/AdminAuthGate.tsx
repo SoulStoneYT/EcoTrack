@@ -26,9 +26,12 @@ export function AdminAuthGate({ children }: { children: React.ReactNode }) {
 
   if (loading) {
     return (
-      <div className="mx-auto flex min-h-[50vh] max-w-[460px] items-center justify-center px-4 py-16 text-sm text-text-secondary">
+      <main
+        id="main-content"
+        className="mx-auto flex min-h-[50vh] max-w-[460px] items-center justify-center px-4 py-16 text-sm text-text-secondary"
+      >
         Verifying administrator session...
-      </div>
+      </main>
     );
   }
 
@@ -70,7 +73,10 @@ export function AdminAuthGate({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-[460px] flex-col items-center justify-center overflow-x-hidden px-4 py-10 sm:py-16">
+    <main
+      id="main-content"
+      className="mx-auto flex w-full min-w-0 max-w-[460px] flex-col items-center justify-center overflow-x-hidden px-4 py-10 sm:py-16"
+    >
       <div className="w-full min-w-0 rounded-xl border border-border-default bg-bg-surface p-4 shadow-md space-y-5 sm:p-8">
         <div className="flex flex-wrap items-center gap-2 text-xs font-medium uppercase tracking-[0.5px] text-text-link">
           <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden />
@@ -145,6 +151,6 @@ export function AdminAuthGate({ children }: { children: React.ReactNode }) {
           </form>
         )}
       </div>
-    </div>
+    </main>
   );
 }

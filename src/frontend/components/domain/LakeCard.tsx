@@ -9,13 +9,16 @@ export interface LakeCardProps {
   waterBody: WaterBody;
   variant?: "default" | "elevated";
   href?: string;
+  headingAs?: "h2" | "h3";
 }
 
 export function LakeCard({
   waterBody,
   variant = "default",
   href,
+  headingAs = "h3",
 }: LakeCardProps) {
+  const Heading = headingAs;
   const targetHref = href ?? `/water-bodies/${waterBody.slug}`;
   const surfaceClasses =
     variant === "elevated"
@@ -56,15 +59,21 @@ export function LakeCard({
 
       <div className="flex flex-1 flex-col gap-3 bg-bg-surface p-6">
         <div className="min-w-0">
-          <h3 className="font-display text-lg font-semibold text-text-primary group-hover:text-text-link transition-colors">
+          <Heading className="font-display text-lg font-semibold text-text-primary group-hover:text-text-link transition-colors">
             {waterBody.name}
-          </h3>
+          </Heading>
           <p className="text-sm text-text-secondary">{waterBody.location}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={waterBody.status} />
-          <WQIBadge score={waterBody.wqi} />
+          {waterBody.wqi > 0 || waterBody.sourceType !== "Satellite only" ? (
+            <WQIBadge score={waterBody.wqi} />
+          ) : (
+            <span className="inline-flex items-center rounded-full border border-border-default bg-bg-subtle px-2.5 py-0.5 text-xs font-medium text-text-secondary">
+              Sat only
+            </span>
+          )}
           <SourceTag>{waterBody.sourceType}</SourceTag>
         </div>
 
