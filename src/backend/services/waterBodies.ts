@@ -24,6 +24,7 @@ interface WaterBodyRow {
   location: string;
   status: WaterStatus;
   source_type: SourceType;
+  data_mode?: "hardware" | "simulated" | "satellite" | null;
   freshness: "Current" | "Stale" | "Offline";
   wqi: number;
   lat: number;
@@ -46,6 +47,9 @@ interface SatelliteRow {
   acquired_at: string;
   water_extent_ha: number;
   cloud_cover_pct: number;
+  ndwi_layer_url: string | null;
+  ndci_layer_url: string | null;
+  true_color_url: string | null;
 }
 
 function mapWaterBodyRow(
@@ -93,6 +97,7 @@ function mapWaterBodyRow(
     location: row.location,
     status: row.status,
     sourceType: row.source_type,
+    dataMode: row.data_mode ?? (row.source_type === "Satellite only" ? "satellite" : "simulated"),
     freshness: row.freshness,
     wqi: row.wqi,
     updatedAt: updatedLabel,
@@ -104,6 +109,12 @@ function mapWaterBodyRow(
         ? `${Number(latestSat.water_extent_ha).toFixed(0)} ha`
         : "—",
       cloudCoverPct: latestSat ? Math.round(Number(latestSat.cloud_cover_pct)) : 0,
+      previewImageUrl: latestSat
+        ? latestSat.true_color_url ||
+          latestSat.ndci_layer_url ||
+          latestSat.ndwi_layer_url ||
+          null
+        : null,
     },
     coordinates: { lat: row.lat, lng: row.lng },
   };
@@ -119,7 +130,7 @@ export async function listWaterBodies(filters?: {
   let query = supabase
     .from("water_bodies")
     .select(
-      "id, slug, name, type, location, status, source_type, freshness, wqi, lat, lng, primary_node_id, updated_at"
+      "id, slug, name, type, location, status, source_type, data_mode, freshness, wqi, lat, lng, primary_node_id, updated_at"
     )
     .order("name", { ascending: true });
 
@@ -153,7 +164,9 @@ export async function listWaterBodies(filters?: {
       .limit(ids.length * 4),
     supabase
       .from("satellite_observations")
-      .select("water_body_id, acquired_at, water_extent_ha, cloud_cover_pct")
+      .select(
+        "water_body_id, acquired_at, water_extent_ha, cloud_cover_pct, ndwi_layer_url, ndci_layer_url, true_color_url"
+      )
       .in("water_body_id", ids)
       .order("acquired_at", { ascending: false })
       .limit(ids.length * 2),
@@ -183,7 +196,7 @@ export async function getWaterBodyBySlug(slug: string): Promise<WaterBody | null
   const { data: row, error } = await supabase
     .from("water_bodies")
     .select(
-      "id, slug, name, type, location, status, source_type, freshness, wqi, lat, lng, primary_node_id, updated_at"
+      "id, slug, name, type, location, status, source_type, data_mode, freshness, wqi, lat, lng, primary_node_id, updated_at"
     )
     .eq("slug", slug)
     .single();
@@ -201,7 +214,9 @@ export async function getWaterBodyBySlug(slug: string): Promise<WaterBody | null
       .maybeSingle(),
     supabase
       .from("satellite_observations")
-      .select("water_body_id, acquired_at, water_extent_ha, cloud_cover_pct")
+      .select(
+        "water_body_id, acquired_at, water_extent_ha, cloud_cover_pct, ndwi_layer_url, ndci_layer_url, true_color_url"
+      )
       .eq("water_body_id", row.id)
       .order("acquired_at", { ascending: false })
       .limit(1)
@@ -234,15 +249,27 @@ function getSinceDate(range: string): Date {
   }
 }
 
+function matchesSeason(iso: string, season?: string): boolean {
+  if (!season || season === "all") return true;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return false;
+  const m = d.getUTCMonth() + 1;
+  if (season === "Monsoon") return m >= 6 && m <= 9;
+  if (season === "Winter") return m >= 10 || m <= 2;
+  if (season === "Summer") return m >= 3 && m <= 5;
+  return true;
+}
+
 /**
- * Queries time-series readings for a water body and downsamples into ~24 buckets
- * so charts remain fast and readable across any time range.
+ * Queries time-series readings for a water body and downsamples into ~20 buckets
+ * so charts remain fast and readable across any time range or season.
  */
 export async function getWaterBodySeries(
   waterBodyId: string,
   range = "7 d",
   fromIso?: string,
-  toIso?: string
+  toIso?: string,
+  season?: string
 ): Promise<SeriesPoint[]> {
   const supabase = await createClient();
 
@@ -259,7 +286,7 @@ export async function getWaterBodySeries(
     if (!Number.isNaN(fromDate.getTime())) {
       query = query.gte("recorded_at", fromDate.toISOString());
     }
-  } else {
+  } else if (!season || season === "all") {
     query = query.gte("recorded_at", getSinceDate(range).toISOString());
   }
 
@@ -274,9 +301,14 @@ export async function getWaterBodySeries(
     }
   }
 
-  const { data: rows, error } = await query;
+  const { data: rawRows, error } = await query;
+  if (error || !rawRows || rawRows.length === 0) return [];
 
-  if (error || !rows || rows.length === 0) return [];
+  const rows =
+    season && season !== "all"
+      ? rawRows.filter((r) => matchesSeason(r.recorded_at, season))
+      : rawRows;
+  if (rows.length === 0) return [];
 
   const targetBuckets = 20;
   if (rows.length <= targetBuckets) {

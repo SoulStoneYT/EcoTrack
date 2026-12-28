@@ -38,9 +38,11 @@ const PARAM_CONFIG: Record<
 export function ComparisonChartCard({
   lakeA,
   lakeB,
+  season,
 }: {
   lakeA: WaterBody;
   lakeB: WaterBody;
+  season?: "Monsoon" | "Winter" | "Summer";
 }) {
   const { t, tEnum, intlLocale } = useI18n();
   const [param, setParam] = React.useState<Parameter>("TDS");
@@ -52,13 +54,14 @@ export function ComparisonChartCard({
   React.useEffect(() => {
     let active = true;
     setLoading(true);
+    const seasonParam = season ? `&season=${encodeURIComponent(season)}` : "";
     Promise.all([
-      fetch(`/api/water-bodies/${encodeURIComponent(lakeA.slug)}?range=${encodeURIComponent(range)}`).then((r) =>
-        r.ok ? r.json() : { series: [] }
-      ),
-      fetch(`/api/water-bodies/${encodeURIComponent(lakeB.slug)}?range=${encodeURIComponent(range)}`).then((r) =>
-        r.ok ? r.json() : { series: [] }
-      ),
+      fetch(
+        `/api/water-bodies/${encodeURIComponent(lakeA.slug)}?range=${encodeURIComponent(range)}${seasonParam}`
+      ).then((r) => (r.ok ? r.json() : { series: [] })),
+      fetch(
+        `/api/water-bodies/${encodeURIComponent(lakeB.slug)}?range=${encodeURIComponent(range)}${seasonParam}`
+      ).then((r) => (r.ok ? r.json() : { series: [] })),
     ])
       .then(([resA, resB]) => {
         if (!active) return;
@@ -71,7 +74,7 @@ export function ComparisonChartCard({
     return () => {
       active = false;
     };
-  }, [lakeA.slug, lakeB.slug, range]);
+  }, [lakeA.slug, lakeB.slug, range, season]);
 
   const cfg = PARAM_CONFIG[param];
   const merged = React.useMemo(() => {

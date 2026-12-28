@@ -47,6 +47,8 @@ function AnalyticsContent() {
     );
   }, [season, viewMode]);
   const [waterBodies, setWaterBodies] = React.useState<WaterBody[]>([]);
+  const [lakeAId, setLakeAId] = React.useState("");
+  const [lakeBId, setLakeBId] = React.useState("");
   const [loading, setLoading] = React.useState(true);
 
   React.useEffect(() => {
@@ -54,7 +56,13 @@ function AnalyticsContent() {
     fetch("/api/water-bodies")
       .then((res) => (res.ok ? res.json() : { items: [] }))
       .then((data: { items?: WaterBody[] }) => {
-        if (active) setWaterBodies(data.items ?? []);
+        if (!active) return;
+        const items = data.items ?? [];
+        setWaterBodies(items);
+        const withReadings = items.filter((wb) => wb.readings.length > 0);
+        const pool = withReadings.length >= 2 ? withReadings : items;
+        if (pool[0]) setLakeAId((prev) => prev || pool[0].id);
+        if (pool[1]) setLakeBId((prev) => prev || pool[1].id);
       })
       .catch(() => {})
       .finally(() => {
@@ -65,9 +73,11 @@ function AnalyticsContent() {
     };
   }, []);
 
-  const compared = waterBodies
-    .filter((wb) => wb.readings.length > 0)
-    .slice(0, 2);
+  const lakeA = waterBodies.find((wb) => wb.id === lakeAId) ?? waterBodies[0];
+  const lakeB =
+    waterBodies.find((wb) => wb.id === lakeBId && wb.id !== lakeA?.id) ??
+    waterBodies.find((wb) => wb.id !== lakeA?.id);
+  const compared = [lakeA, lakeB].filter((wb): wb is WaterBody => Boolean(wb));
 
   const handleExportCsv = () => {
     const rows = [
@@ -186,8 +196,51 @@ function AnalyticsContent() {
           </SkeletonRegion>
         ) : (
           <div className="space-y-6">
+            {waterBodies.length >= 2 && (
+              <div className="grid gap-3 rounded-lg border border-border-default bg-bg-surface p-4 sm:grid-cols-2">
+                <label className="block space-y-1">
+                  <span className="text-xs font-medium text-text-secondary">
+                    Water Body A
+                  </span>
+                  <select
+                    value={lakeA?.id ?? ""}
+                    onChange={(e) => setLakeAId(e.target.value)}
+                    className="h-10 w-full rounded-lg border border-border-default bg-bg-page px-3 text-sm text-text-primary"
+                  >
+                    {waterBodies.map((wb) => (
+                      <option key={wb.id} value={wb.id}>
+                        {wb.name} ({wb.location})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-xs font-medium text-text-secondary">
+                    Water Body B
+                  </span>
+                  <select
+                    value={lakeB?.id ?? ""}
+                    onChange={(e) => setLakeBId(e.target.value)}
+                    className="h-10 w-full rounded-lg border border-border-default bg-bg-page px-3 text-sm text-text-primary"
+                  >
+                    {waterBodies
+                      .filter((wb) => wb.id !== lakeA?.id)
+                      .map((wb) => (
+                        <option key={wb.id} value={wb.id}>
+                          {wb.name} ({wb.location})
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              </div>
+            )}
+
             {viewMode === "overlay" && compared.length >= 2 && (
-              <ComparisonChartCard lakeA={compared[0]} lakeB={compared[1]} />
+              <ComparisonChartCard
+                lakeA={compared[0]}
+                lakeB={compared[1]}
+                season={season}
+              />
             )}
 
             <div className="grid gap-6 lg:grid-cols-2">

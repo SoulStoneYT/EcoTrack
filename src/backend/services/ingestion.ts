@@ -7,6 +7,11 @@ import {
 } from "@/backend/services/standards";
 import { persistRemediationPlan } from "@/backend/services/genai";
 import { notifyFollowersOnAlert } from "@/backend/services/notifications";
+import { broadcastLiveReading } from "@/backend/services/liveBroadcast";
+
+// Throttles steady 1-second live packets to 1 DB write / 5 seconds per node (breaches always persist immediately).
+const LIVE_PERSIST_INTERVAL_MS = 5000;
+const lastPersistedByNode = new Map<string, number>();
 
 export interface TelemetryPacket {
   node_id: string;
@@ -19,6 +24,7 @@ export interface TelemetryPacket {
   fw?: string;
   buffered_queue?: number;
   is_buffered?: boolean;
+  is_live?: boolean;
   ts: string;
 }
 
@@ -71,6 +77,7 @@ export function validateTelemetryPacket(raw: unknown): PacketValidationResult {
         ? Math.max(0, Math.round(Number(p.buffered_queue)))
         : 0,
       is_buffered: Boolean(p.is_buffered),
+      is_live: Boolean(p.is_live),
       ts: tsDate.toISOString(),
     },
   };
@@ -200,6 +207,48 @@ export async function processTelemetryBatch(
     }
 
     const isBuffered = pkt.is_buffered || packets.length > 1;
+    const { data: wb } = await supabase
+      .from("water_bodies")
+      .select("id, slug, name, status, tds_max_ppm, turbidity_max_ntu, temp_max_c")
+      .eq("id", node.water_body_id)
+      .maybeSingle();
+
+    const currentPoint = {
+      tds_ppm: pkt.tds_ppm,
+      turbidity_ntu: pkt.turbidity_ntu,
+      temp_c: pkt.temp_c,
+    };
+    const compliance = wb ? evaluateCompliance(currentPoint, wb) : null;
+
+    // Fast-path: broadcast EVERY valid packet immediately to Live (1s) subscribers
+    if (wb) {
+      void broadcastLiveReading({
+        waterBodySlug: wb.slug,
+        nodeId: node.id,
+        recordedAt: pkt.ts,
+        tds: pkt.tds_ppm,
+        turbidity: pkt.turbidity_ntu,
+        temperature: pkt.temp_c,
+        status: compliance?.hasBreach ? "warning" : "good",
+      });
+    }
+
+    // Throttle steady 1s live frames to avoid exhausting Supabase free-tier DB storage.
+    // Always persist immediately for normal packets, buffered batches, or any CPCB/WHO breach.
+    const nowMs = Date.now();
+    const lastPersist = lastPersistedByNode.get(node.id) ?? 0;
+    const shouldPersist =
+      !pkt.is_live ||
+      isBuffered ||
+      Boolean(compliance?.hasBreach) ||
+      nowMs - lastPersist >= LIVE_PERSIST_INTERVAL_MS;
+
+    if (!shouldPersist) {
+      accepted += 1;
+      continue;
+    }
+    lastPersistedByNode.set(node.id, nowMs);
+
     await supabase.from("sensor_readings").insert({
       node_id: node.id,
       water_body_id: node.water_body_id,
@@ -262,13 +311,7 @@ export async function processTelemetryBatch(
     }
 
     // Stage 6 & 7: Tier-1 ML (WQI + Isolation Forest) + Deterministic CPCB/WHO + Tier-2 GenAI
-    const { data: wb } = await supabase
-      .from("water_bodies")
-      .select("id, name, status, tds_max_ppm, turbidity_max_ntu, temp_max_c")
-      .eq("id", node.water_body_id)
-      .maybeSingle();
-
-    if (wb) {
+    if (wb && compliance) {
       const { data: histRows } = await supabase
         .from("sensor_readings")
         .select("tds_ppm, turbidity_ntu, temp_c")
@@ -277,18 +320,11 @@ export async function processTelemetryBatch(
         .order("recorded_at", { ascending: false })
         .limit(60);
 
-      const currentPoint = {
-        tds_ppm: pkt.tds_ppm,
-        turbidity_ntu: pkt.turbidity_ntu,
-        temp_c: pkt.temp_c,
-      };
       const historyPoints = (histRows ?? []).map((r) => ({
         tds_ppm: Number(r.tds_ppm),
         turbidity_ntu: Number(r.turbidity_ntu),
         temp_c: Number(r.temp_c),
       }));
-
-      const compliance = evaluateCompliance(currentPoint, wb);
 
       const [wqiRes, anomalyRes] = await Promise.all([
         predictWqi(currentPoint),

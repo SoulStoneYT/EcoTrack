@@ -5,10 +5,12 @@ import {
   AlertCard,
   AppShell,
   ChartCard,
+  DataModeBadge,
   DownloadLakeReportButton,
   FollowModal,
   FreshnessChip,
   ListRow,
+  OpticalTrendCard,
   ReadingCard,
   RemediationPlanPanel,
   ReportCard,
@@ -24,6 +26,7 @@ import type {
   ReportSummary,
   WaterBody,
 } from "@/frontend/data/mock-ecotrack";
+import type { SatelliteTrendPoint } from "@/backend/services/satellite";
 import { useI18n } from "@/i18n";
 
 export function WaterBodyDetailView({
@@ -32,12 +35,14 @@ export function WaterBodyDetailView({
   complianceChecks,
   remediationSteps,
   latestReport,
+  satelliteSeries = [],
 }: {
   wb: WaterBody;
   alerts: AlertItem[];
   complianceChecks: ComplianceCheck[];
   remediationSteps: RemediationStep[];
   latestReport?: ReportSummary;
+  satelliteSeries?: SatelliteTrendPoint[];
 }) {
   const { t, tEnum, tTimeLabel } = useI18n();
   const relatedAlert = alerts[0];
@@ -71,6 +76,7 @@ export function WaterBodyDetailView({
               <WQIBadge score={wb.wqi} showLabel />
               <FreshnessChip freshness={wb.freshness} />
               <SourceTag>{wb.sourceType}</SourceTag>
+              <DataModeBadge mode={wb.dataMode} />
             </div>
             <p className="text-xs text-text-secondary">
               {t("common.updated", { time: tTimeLabel(wb.updatedAt) })} ·{" "}
@@ -153,8 +159,25 @@ export function WaterBodyDetailView({
 
         {/* Trends + Satellite */}
         <section className="grid gap-6 lg:grid-cols-3">
-          <div className="min-w-0 lg:col-span-2">
-            <ChartCard title={t("waterBody.trends")} waterBodySlug={wb.slug} />
+          <div className="min-w-0 space-y-6 lg:col-span-2">
+            {wb.sourceType === "Satellite only" ? (
+              <OpticalTrendCard
+                series={satelliteSeries}
+                waterBodyName={wb.name}
+                title="Sentinel-2 Optical Trends"
+              />
+            ) : (
+              <>
+                <ChartCard title={t("waterBody.trends")} waterBodySlug={wb.slug} />
+                {satelliteSeries.length >= 2 && (
+                  <OpticalTrendCard
+                    series={satelliteSeries}
+                    waterBodyName={wb.name}
+                    title="Satellite Optical Context"
+                  />
+                )}
+              </>
+            )}
           </div>
 
           <div className="min-w-0 rounded-lg border border-border-default bg-bg-surface p-6 space-y-4">
@@ -169,7 +192,26 @@ export function WaterBodyDetailView({
                 {t("waterBody.openExplorer")}
               </Link>
             </div>
-            <div className="h-28 rounded-lg bg-map-water/70" aria-hidden />
+            {wb.satellite.previewImageUrl ? (
+              <Link
+                href="/satellite"
+                className="block overflow-hidden rounded-lg border border-border-default bg-bg-subtle"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={wb.satellite.previewImageUrl}
+                  alt={`${wb.name} latest Sentinel-2 satellite pass`}
+                  className="aspect-[16/10] w-full object-contain"
+                />
+              </Link>
+            ) : (
+              <Link
+                href="/satellite"
+                className="flex h-28 items-center justify-center rounded-lg border border-dashed border-border-default bg-bg-subtle/60 px-4 text-center text-xs text-text-secondary hover:border-text-primary transition-colors"
+              >
+                No Sentinel-2 overlay synced yet — open Satellite Explorer
+              </Link>
+            )}
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-text-secondary">{t("common.acquired")}</span>

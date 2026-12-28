@@ -43,6 +43,88 @@ export default function AdminDevicesPage() {
   const [probeTurb, setProbeTurb] = React.useState(true);
   const [syncPending, setSyncPending] = React.useState(false);
 
+  const [showRegister, setShowRegister] = React.useState(false);
+  const [newNodeId, setNewNodeId] = React.useState("");
+  const [newNodeWbId, setNewNodeWbId] = React.useState("");
+  const [waterBodyOpts, setWaterBodyOpts] = React.useState<
+    Array<{ id: string; name: string }>
+  >([]);
+  const [revealedSecret, setRevealedSecret] = React.useState<{
+    nodeId: string;
+    secret: string;
+  } | null>(null);
+
+  React.useEffect(() => {
+    fetch("/api/water-bodies")
+      .then((res) => (res.ok ? res.json() : { items: [] }))
+      .then((data: { items?: Array<{ id: string; name: string }> }) => {
+        setWaterBodyOpts(data.items ?? []);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleRegisterNode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setActionMsg(null);
+    setRevealedSecret(null);
+    try {
+      const res = await fetch("/api/admin/nodes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: newNodeId.trim(),
+          waterBodyId: newNodeWbId || null,
+          lat: Number(lat),
+          lng: Number(lng),
+          samplingInterval: interval,
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        hmacSecret?: string;
+        node?: { id: string };
+      };
+      if (!res.ok) {
+        setActionMsg(data.error ?? "Failed to register node.");
+        return;
+      }
+      if (data.hmacSecret && data.node?.id) {
+        setRevealedSecret({ nodeId: data.node.id, secret: data.hmacSecret });
+      }
+      setActionMsg(`Registered node "${data.node?.id ?? newNodeId}". Save the one-time HMAC secret below.`);
+      setNewNodeId("");
+      setShowRegister(false);
+      await loadNodes();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRotateSecret = async () => {
+    if (!selected) return;
+    setSaving(true);
+    setActionMsg(null);
+    setRevealedSecret(null);
+    try {
+      const res = await fetch(
+        `/api/admin/nodes/${encodeURIComponent(selected.id)}/secret`,
+        { method: "POST" }
+      );
+      const data = (await res.json()) as { error?: string; hmacSecret?: string };
+      if (!res.ok) {
+        setActionMsg(data.error ?? "Failed to rotate HMAC secret.");
+        return;
+      }
+      if (data.hmacSecret) {
+        setRevealedSecret({ nodeId: selected.id, secret: data.hmacSecret });
+      }
+      setActionMsg(`Rotated HMAC secret for ${selected.id}. Copy it now — shown once.`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const applySelection = React.useCallback((node: Esp32Node) => {
     setSelectedId(node.id);
     setLat(String(node.coordinates.lat));
@@ -172,16 +254,86 @@ export default function AdminDevicesPage() {
       <div className="mx-auto max-w-[1280px] px-4 py-8 md:px-6 xl:px-20">
         <div className="grid gap-6 lg:grid-cols-[1fr_420px]">
           <div className="min-w-0 space-y-5">
-            <div>
-              <h1 className="font-display text-3xl font-bold text-text-primary">
-                ESP32 Sensor Fleet
-              </h1>
-              <p className="mt-1 text-sm text-text-secondary">
-                {loading
-                  ? "Loading nodes..."
-                  : `${nodes.length} nodes · ${onlineCount} online · ${offlineCount} offline > 6h`}
-              </p>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h1 className="font-display text-3xl font-bold text-text-primary">
+                  ESP32 Sensor Fleet
+                </h1>
+                <p className="mt-1 text-sm text-text-secondary">
+                  {loading
+                    ? "Loading nodes..."
+                    : `${nodes.length} nodes · ${onlineCount} online · ${offlineCount} offline > 6h`}
+                </p>
+              </div>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => setShowRegister((prev) => !prev)}
+              >
+                {showRegister ? "Cancel" : "+ Register Node"}
+              </Button>
             </div>
+
+            {revealedSecret && (
+              <div className="rounded-lg border border-status-warning-fg/40 bg-status-warning-bg p-4 space-y-2 text-xs">
+                <div className="font-semibold text-status-warning-fg">
+                  One-time HMAC Secret for {revealedSecret.nodeId} (copy now — not shown again)
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <code className="break-all rounded bg-bg-surface px-2.5 py-1 font-mono text-text-primary">
+                    {revealedSecret.secret}
+                  </code>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(revealedSecret.secret);
+                      setActionMsg("Copied HMAC secret to clipboard.");
+                    }}
+                  >
+                    Copy
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {showRegister && (
+              <form
+                onSubmit={handleRegisterNode}
+                className="grid gap-3 rounded-lg border border-border-default bg-bg-surface p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+              >
+                <FormField
+                  id="new-node-id"
+                  label="New Node ID"
+                  value={newNodeId}
+                  onChange={(e) => setNewNodeId(e.target.value)}
+                  placeholder="esp32-bench-02"
+                  className="font-mono"
+                  required
+                />
+                <div className="space-y-1.5">
+                  <label htmlFor="new-node-wb" className="block text-sm font-medium text-text-primary">
+                    Assign Water Body
+                  </label>
+                  <select
+                    id="new-node-wb"
+                    value={newNodeWbId}
+                    onChange={(e) => setNewNodeWbId(e.target.value)}
+                    className="h-[42px] w-full rounded-lg border border-border-default bg-bg-surface px-3 text-sm text-text-primary"
+                  >
+                    <option value="">Unassigned</option>
+                    {waterBodyOpts.map((wb) => (
+                      <option key={wb.id} value={wb.id}>
+                        {wb.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <Button type="submit" variant="primary" disabled={saving}>
+                  Create &amp; Generate Secret
+                </Button>
+              </form>
+            )}
 
             <div className="flex flex-wrap gap-2">
               <FilterChip active={filter === "all"} onClick={() => setFilter("all")}>
@@ -335,7 +487,7 @@ export default function AdminDevicesPage() {
                       Sampling Interval
                     </span>
                     <span className="text-text-secondary">
-                      Est. battery: {BATTERY_ESTIMATE[interval]}
+                      Nominal autonomy: {BATTERY_ESTIMATE[interval]}
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -381,6 +533,16 @@ export default function AdminDevicesPage() {
                   onClick={() => void handleSaveConfig()}
                 >
                   Save &amp; Push Config to Node
+                </Button>
+
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  fullWidth
+                  disabled={saving}
+                  onClick={() => void handleRotateSecret()}
+                >
+                  Rotate Device HMAC Secret
                 </Button>
 
                 {syncPending && (

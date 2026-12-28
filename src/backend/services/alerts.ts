@@ -74,6 +74,17 @@ export async function listAlerts(options?: {
   });
 }
 
+export async function countOpenAlerts(): Promise<number> {
+  const supabase = await createClient();
+  const { count, error } = await supabase
+    .from("alerts")
+    .select("id", { count: "exact", head: true })
+    .in("severity", ["warning", "critical"]);
+
+  if (error || count === null) return 0;
+  return count;
+}
+
 export async function listRecoveryAlerts(options?: {
   waterBodyId?: string;
   limit?: number;

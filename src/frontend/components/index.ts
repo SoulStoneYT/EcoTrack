@@ -28,3 +28,5 @@ export * from "./domain/StandardsComplianceCard";
 export * from "./domain/RemediationPlanPanel";
 export * from "./domain/DownloadLakeReportButton";
 export * from "./domain/ReportGeneratorCard";
+export * from "./domain/DataModeBadge";
+export * from "./domain/OpticalTrendCard";

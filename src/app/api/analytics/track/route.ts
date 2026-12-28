@@ -15,6 +15,8 @@ export async function POST(req: Request) {
       route: body.route,
       viewport: body.viewport ?? "desktop",
       theme: body.theme ?? "light",
+      sessionHash: body.sessionHash ?? null,
+      durationSec: body.durationSec ?? null,
     });
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: 500 });

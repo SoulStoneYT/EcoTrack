@@ -144,14 +144,67 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       document.documentElement.getAttribute("data-theme") === "dark"
         ? "dark"
         : "light";
+
+    // Daily-rotated anonymous session hash (sessionStorage only — zero cookies/PII)
+    const today = new Date().toISOString().slice(0, 10);
+    const storageKey = "ecotrack-anon-sid";
+    let sessionHash: string | null = null;
+    try {
+      const existing = window.sessionStorage.getItem(storageKey);
+      if (existing && existing.startsWith(`${today}:`)) {
+        sessionHash = existing;
+      } else {
+        const rand =
+          typeof crypto !== "undefined" && crypto.randomUUID
+            ? crypto.randomUUID().replace(/-/g, "").slice(0, 16)
+            : Math.random().toString(36).slice(2, 12);
+        sessionHash = `${today}:${rand}`;
+        window.sessionStorage.setItem(storageKey, sessionHash);
+      }
+    } catch {
+      sessionHash = null;
+    }
+
+    const startedAt = Date.now();
+    let durationSent = false;
+    const sendDuration = () => {
+      if (durationSent) return;
+      const durationSec = Math.round((Date.now() - startedAt) / 1000);
+      if (durationSec < 2) return;
+      durationSent = true;
+      const payload = JSON.stringify({
+        route: pathname,
+        viewport,
+        theme,
+        sessionHash,
+        durationSec,
+      });
+      if (typeof navigator.sendBeacon === "function") {
+        navigator.sendBeacon(
+          "/api/analytics/track",
+          new Blob([payload], { type: "application/json" })
+        );
+      }
+    };
+
     fetch("/api/analytics/track", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ route: pathname, viewport, theme }),
+      body: JSON.stringify({ route: pathname, viewport, theme, sessionHash }),
       keepalive: true,
     }).catch(() => {
       // Ignore analytics network errors
     });
+
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") sendDuration();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      sendDuration();
+    };
   }, [pathname]);
 
   const toggleTheme = () => {

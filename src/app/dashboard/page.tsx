@@ -33,7 +33,7 @@ export default function DashboardPage() {
     let active = true;
     const reqs = [
       fetch("/api/water-bodies").then((r) => (r.ok ? r.json() : { items: [] })),
-      fetch("/api/alerts?limit=3").then((r) => (r.ok ? r.json() : { alerts: [] })),
+      fetch("/api/alerts").then((r) => (r.ok ? r.json() : { alerts: [] })),
       fetch("/api/reports").then((r) => (r.ok ? r.json() : { items: [] })),
       profile
         ? fetch("/api/follows").then((r) => (r.ok ? r.json() : { items: [] }))
@@ -66,6 +66,15 @@ export default function DashboardPage() {
     followedIds.length > 0
       ? waterBodies.filter((wb) => followedIds.includes(wb.id))
       : waterBodies.slice(0, 2);
+
+  const visibleAlerts = React.useMemo(() => {
+    if (followedIds.length === 0) return alerts.slice(0, 3);
+    const followedSlugs = new Set(
+      waterBodies.filter((wb) => followedIds.includes(wb.id)).map((wb) => wb.slug)
+    );
+    const scoped = alerts.filter((a) => followedSlugs.has(a.waterBodySlug));
+    return scoped.slice(0, 4);
+  }, [alerts, followedIds, waterBodies]);
 
   return (
     <AppShell>
@@ -148,10 +157,10 @@ export default function DashboardPage() {
                 </SkeletonRegion>
               ) : (
                 <>
-                  {alerts.map((alert) => (
+                  {visibleAlerts.map((alert) => (
                     <AlertCard key={alert.id} alert={alert} />
                   ))}
-                  {alerts.length === 0 && (
+                  {visibleAlerts.length === 0 && (
                     <p className="text-sm text-text-secondary">{t("dashboard.noActiveAlerts")}</p>
                   )}
                 </>

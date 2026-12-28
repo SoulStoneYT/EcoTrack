@@ -16,11 +16,12 @@ import { FilterChip } from "@/frontend/components/ui/Chips";
 import { StatusBadge } from "@/frontend/components/ui/StatusBadge";
 import { ChartPlotSkeleton } from "@/frontend/components/skeletons/DomainSkeletons";
 import { RefetchOverlay } from "@/frontend/components/skeletons/SkeletonPrimitives";
+import { createClient } from "@/backend/supabase/client";
 import type { SeriesPoint } from "@/backend/services/waterBodies";
 import { useI18n } from "@/i18n";
 
 type Parameter = "TDS" | "Turbidity" | "Temp.";
-type Range = "24 h" | "7 d" | "30 d" | "6 mo" | "Custom";
+type Range = "Live" | "24 h" | "7 d" | "30 d" | "6 mo" | "Custom";
 
 const PARAM_META: Record<
   Parameter,
@@ -55,16 +56,6 @@ const PARAM_META: Record<
   },
 };
 
-const FALLBACK_SERIES: SeriesPoint[] = [
-  { recordedAt: "2026-12-19T06:00:00Z", tds: 310, turbidity: 3.8, temperature: 25.8 },
-  { recordedAt: "2026-12-20T06:00:00Z", tds: 325, turbidity: 4.1, temperature: 26.0 },
-  { recordedAt: "2026-12-21T06:00:00Z", tds: 318, turbidity: 3.9, temperature: 26.1 },
-  { recordedAt: "2026-12-22T06:00:00Z", tds: 345, turbidity: 4.6, temperature: 26.5 },
-  { recordedAt: "2026-12-23T06:00:00Z", tds: 332, turbidity: 4.3, temperature: 26.3 },
-  { recordedAt: "2026-12-24T06:00:00Z", tds: 360, turbidity: 4.9, temperature: 26.7 },
-  { recordedAt: "2026-12-25T06:00:00Z", tds: 338, turbidity: 4.2, temperature: 26.4 },
-];
-
 interface ChartRow extends SeriesPoint {
   timeLabel: string;
   fullTime: string;
@@ -76,6 +67,15 @@ interface ChartRow extends SeriesPoint {
 function formatTickLabel(iso: string, range: Range, intlLocale: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
+  if (range === "Live") {
+    return new Intl.DateTimeFormat(intlLocale, {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+      numberingSystem: "latn",
+    }).format(date);
+  }
   if (range === "24 h") {
     return new Intl.DateTimeFormat(intlLocale, {
       hour: "2-digit",
@@ -131,13 +131,17 @@ export function ChartCard({
   const gradientId = React.useId().replace(/:/g, "");
   const meta = PARAM_META[param];
 
+  const [liveConnected, setLiveConnected] = React.useState(false);
+
+  // Fetch historical series (or pre-seed last 24h when switching into Live mode)
   React.useEffect(() => {
     if (!waterBodySlug) return;
     if (range === "Custom" && !customFrom && !customTo) return;
 
     let active = true;
     setLoading(true);
-    const params = new URLSearchParams({ range });
+    const queryRange = range === "Live" ? "24 h" : range;
+    const params = new URLSearchParams({ range: queryRange });
     if (range === "Custom" && customFrom) params.set("from", customFrom);
     if (range === "Custom" && customTo) params.set("to", customTo);
 
@@ -145,7 +149,9 @@ export function ChartCard({
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { series?: SeriesPoint[] } | null) => {
         if (active && Array.isArray(data?.series)) {
-          setLiveSeries(data.series);
+          setLiveSeries(
+            range === "Live" ? data.series.slice(-15) : data.series
+          );
           setPinnedPoint(null);
         }
       })
@@ -164,12 +170,56 @@ export function ChartCard({
     };
   }, [waterBodySlug, range, customFrom, customTo]);
 
+  // Subscribe to Supabase Realtime Broadcast when Live (1s) mode is active
+  React.useEffect(() => {
+    if (!waterBodySlug || range !== "Live") {
+      setLiveConnected(false);
+      return;
+    }
+
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`live-telemetry:${waterBodySlug}`)
+      .on(
+        "broadcast",
+        { event: "reading" },
+        (msg: {
+          payload?: {
+            recordedAt?: string;
+            tds?: number;
+            turbidity?: number;
+            temperature?: number;
+          };
+        }) => {
+          const p = msg.payload;
+          if (!p || typeof p.tds !== "number") return;
+          const nextPt: SeriesPoint = {
+            recordedAt: p.recordedAt ?? new Date().toISOString(),
+            tds: Number(p.tds),
+            turbidity: Number(p.turbidity ?? 0),
+            temperature: Number(p.temperature ?? 0),
+          };
+          setLiveSeries((prev) => [...(prev ?? []), nextPt].slice(-60));
+        }
+      )
+      .subscribe((status) => {
+        setLiveConnected(status === "SUBSCRIBED");
+      });
+
+    return () => {
+      setLiveConnected(false);
+      void supabase.removeChannel(channel);
+    };
+  }, [waterBodySlug, range]);
+
   const isInitialLoading = Boolean(waterBodySlug) && loading && !hasLoadedOnce;
   const isRefetching = Boolean(waterBodySlug) && loading && hasLoadedOnce;
 
-  const rawPoints =
-    liveSeries && liveSeries.length > 0 ? liveSeries : FALLBACK_SERIES;
-  const isLive = Boolean(liveSeries && liveSeries.length > 0);
+  const rawPoints = React.useMemo<SeriesPoint[]>(
+    () => (liveSeries && liveSeries.length > 0 ? liveSeries : []),
+    [liveSeries]
+  );
+  const isLive = rawPoints.length > 0;
 
   const chartData: ChartRow[] = React.useMemo(() => {
     return rawPoints.map((pt, idx) => {
@@ -196,16 +246,18 @@ export function ChartCard({
   }, [rawPoints, meta.key, meta.limit, param, range, intlLocale]);
 
   const values = chartData.map((d) => d.value);
-  const minVal = Math.min(...values);
-  const maxVal = Math.max(...values);
-  const avgVal = values.reduce((a, b) => a + b, 0) / (values.length || 1);
-  const latestVal = values[values.length - 1];
+  const hasValues = values.length > 0;
+  const minVal = hasValues ? Math.min(...values) : 0;
+  const maxVal = hasValues ? Math.max(...values) : 0;
+  const avgVal = hasValues ? values.reduce((a, b) => a + b, 0) / values.length : 0;
+  const latestVal = hasValues ? values[values.length - 1] : 0;
   const breachCount = chartData.filter((d) => d.pointStatus === "critical").length;
 
   const yDomainMax = Math.ceil(Math.max(maxVal, meta.limit) * 1.12);
   const yDomainMin = Math.floor(Math.max(0, minVal * 0.88));
 
   const handleExportCsv = () => {
+    if (!hasValues) return;
     const csv = [
       "Timestamp,TDS_ppm,Turbidity_NTU,Temperature_C",
       ...rawPoints.map(
@@ -232,12 +284,30 @@ export function ChartCard({
             </h3>
           )}
           {waterBodySlug && (
-            <span className="font-mono text-[11px] text-text-secondary">
-              {loading
-                ? t("common.loading")
-                : isLive
-                  ? t("charts.livePoints", { count: chartData.length })
-                  : t("charts.sampleBaseline")}
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-text-secondary">
+              {range === "Live" ? (
+                <>
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      liveConnected
+                        ? "animate-pulse bg-status-good-fg"
+                        : "bg-status-warning-fg"
+                    }`}
+                    aria-hidden
+                  />
+                  <span>
+                    {liveConnected
+                      ? `LIVE (1s) · ${chartData.length} pts`
+                      : "Connecting stream..."}
+                  </span>
+                </>
+              ) : loading ? (
+                t("common.loading")
+              ) : isLive ? (
+                t("charts.livePoints", { count: chartData.length })
+              ) : (
+                "No probe readings"
+              )}
             </span>
           )}
           {breachCount > 0 && (
@@ -255,7 +325,8 @@ export function ChartCard({
         <button
           type="button"
           onClick={handleExportCsv}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-border-default px-3 py-1.5 text-xs font-medium text-text-secondary hover:border-text-primary hover:text-text-primary transition-colors cursor-pointer md:min-h-0 md:px-2.5"
+          disabled={!hasValues}
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-border-default px-3 py-1.5 text-xs font-medium text-text-secondary hover:border-text-primary hover:text-text-primary transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed md:min-h-0 md:px-2.5"
         >
           <Download className="h-3.5 w-3.5" aria-hidden />
           <span>{t("common.csv")}</span>
@@ -290,6 +361,16 @@ export function ChartCard({
       {/* Interactive Recharts AreaChart */}
       {isInitialLoading ? (
         <ChartPlotSkeleton heightClass="h-64" />
+      ) : !hasValues ? (
+        <div className="flex h-64 w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border-default bg-bg-page px-6 text-center">
+          <p className="text-sm font-medium text-text-primary">
+            No in-water sensor readings for this period
+          </p>
+          <p className="max-w-sm text-xs text-text-secondary">
+            Try a wider time range, or inspect Sentinel-2 optical observations
+            if this water body is satellite-only.
+          </p>
+        </div>
       ) : (
         <RefetchOverlay active={isRefetching} label={t("charts.updatingChart")} className="h-64 w-full min-w-0">
           <div className="h-64 w-full min-w-0">
@@ -478,13 +559,15 @@ export function ChartCard({
       {/* Summary statistics strip */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         {[
-          { label: t("charts.min"), value: `${minVal} ${meta.unit}` },
+          { label: t("charts.min"), value: hasValues ? `${minVal} ${meta.unit}` : "—" },
           {
             label: t("charts.average"),
-            value: `${avgVal.toFixed(param === "TDS" ? 0 : 1)} ${meta.unit}`,
+            value: hasValues
+              ? `${avgVal.toFixed(param === "TDS" ? 0 : 1)} ${meta.unit}`
+              : "—",
           },
-          { label: t("charts.max"), value: `${maxVal} ${meta.unit}` },
-          { label: t("charts.latest"), value: `${latestVal} ${meta.unit}` },
+          { label: t("charts.max"), value: hasValues ? `${maxVal} ${meta.unit}` : "—" },
+          { label: t("charts.latest"), value: hasValues ? `${latestVal} ${meta.unit}` : "—" },
         ].map((stat) => (
           <div key={stat.label} className="rounded-lg bg-bg-page px-3 py-2">
             <div className="text-[11px] text-text-secondary">{stat.label}</div>
@@ -498,7 +581,7 @@ export function ChartCard({
       {/* Range selector + working Custom date range */}
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("charts.timeRangeAria")}>
-          {(["24 h", "7 d", "30 d", "6 mo", "Custom"] as Range[]).map((r) => (
+          {(["Live", "24 h", "7 d", "30 d", "6 mo", "Custom"] as Range[]).map((r) => (
             <button
               key={r}
               type="button"
@@ -508,13 +591,23 @@ export function ChartCard({
               }}
               aria-pressed={range === r}
               className={[
-                "inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded px-2.5 text-xs font-medium cursor-pointer transition-colors md:min-h-[32px] md:min-w-0",
+                "inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded px-2.5 text-xs font-medium cursor-pointer transition-colors md:min-h-[32px] md:min-w-0",
                 range === r
-                  ? "bg-bg-subtle text-text-link font-semibold"
+                  ? r === "Live"
+                    ? "bg-status-good-bg text-status-good-fg font-semibold"
+                    : "bg-bg-subtle text-text-link font-semibold"
                   : "text-text-secondary hover:bg-bg-subtle/60 hover:text-text-primary",
               ].join(" ")}
             >
-              {r === "Custom" ? t("charts.custom") : r}
+              {r === "Live" && (
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    range === "Live" ? "animate-pulse bg-status-good-fg" : "bg-text-secondary"
+                  }`}
+                  aria-hidden
+                />
+              )}
+              <span>{r === "Custom" ? t("charts.custom") : r === "Live" ? "Live (1s)" : r}</span>
             </button>
           ))}
         </div>

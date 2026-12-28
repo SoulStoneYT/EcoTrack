@@ -7,6 +7,7 @@ import {
   listComplianceChecks,
 } from "@/backend/services/alerts";
 import { listPublishedReports } from "@/backend/services/reports";
+import { listSatelliteSeriesByWaterBody } from "@/backend/services/satellite";
 
 export const instant = false;
 
@@ -19,9 +20,10 @@ export default async function WaterBodyDetailPage({
   const wb = await getWaterBodyBySlug(slug);
   if (!wb) notFound();
 
-  const [alerts, reports] = await Promise.all([
+  const [alerts, reports, satelliteSeries] = await Promise.all([
     listAlerts({ waterBodyId: wb.id, limit: 3 }),
     listPublishedReports(),
+    listSatelliteSeriesByWaterBody(wb.id),
   ]);
 
   const relatedAlert = alerts[0];
@@ -41,6 +43,7 @@ export default async function WaterBodyDetailPage({
       complianceChecks={complianceChecks}
       remediationSteps={remediationSteps}
       latestReport={latestReport}
+      satelliteSeries={satelliteSeries}
     />
   );
 }

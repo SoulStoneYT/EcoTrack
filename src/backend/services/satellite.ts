@@ -39,6 +39,49 @@ function formatPassDate(isoDate: string): string {
   });
 }
 
+export interface SatelliteTrendPoint {
+  acquiredAt: string;
+  label: string;
+  waterExtentHa: number;
+  cloudCoverPct: number;
+  ndwiMean: number | null;
+  ndtiMean: number | null;
+  ndciMean: number | null;
+}
+
+/** Returns chronologically ordered Sentinel-2 optical observations for a single water body. */
+export async function listSatelliteSeriesByWaterBody(
+  waterBodyId: string
+): Promise<SatelliteTrendPoint[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("satellite_observations")
+    .select(
+      "acquired_at, water_extent_ha, cloud_cover_pct, ndwi_mean, ndti_mean, ndci_mean"
+    )
+    .eq("water_body_id", waterBodyId)
+    .order("acquired_at", { ascending: true })
+    .limit(50);
+
+  if (error || !data) return [];
+
+  // Deduplicate by date (keep latest row if multiple scenes share the same day)
+  const byDate = new Map<string, SatelliteTrendPoint>();
+  for (const row of data) {
+    byDate.set(row.acquired_at, {
+      acquiredAt: row.acquired_at,
+      label: formatPassDate(row.acquired_at).replace(/\s+\d{4}$/, ""),
+      waterExtentHa: Number(row.water_extent_ha),
+      cloudCoverPct: Math.round(Number(row.cloud_cover_pct)),
+      ndwiMean: row.ndwi_mean !== null ? Number(row.ndwi_mean) : null,
+      ndtiMean: row.ndti_mean !== null ? Number(row.ndti_mean) : null,
+      ndciMean: row.ndci_mean !== null ? Number(row.ndci_mean) : null,
+    });
+  }
+
+  return Array.from(byDate.values());
+}
+
 export async function listSatellitePasses(): Promise<SatellitePassSummary[]> {
   const supabase = await createClient();
 

@@ -6,6 +6,7 @@ import type { WaterBody } from "@/frontend/data/mock-ecotrack";
 import { StatusBadge } from "@/frontend/components/ui/StatusBadge";
 import { FreshnessChip, SourceTag } from "@/frontend/components/ui/Chips";
 import { WQIBadge } from "@/frontend/components/domain/WQIBadge";
+import { DataModeBadge } from "@/frontend/components/domain/DataModeBadge";
 import { useI18n } from "@/i18n";
 
 export interface LakeCardProps {
@@ -79,6 +80,7 @@ export function LakeCard({
             </span>
           )}
           <SourceTag>{waterBody.sourceType}</SourceTag>
+          <DataModeBadge mode={waterBody.dataMode} compact />
         </div>
 
         <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 pt-1 text-xs text-text-secondary">

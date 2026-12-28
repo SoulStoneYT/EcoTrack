@@ -8,7 +8,7 @@ import {
   WaterMap,
 } from "@/frontend/components";
 import { AdminNav } from "@/frontend/components/layout/AdminNav";
-import { listAlerts } from "@/backend/services/alerts";
+import { countOpenAlerts, listAlerts } from "@/backend/services/alerts";
 import { listEsp32Nodes } from "@/backend/services/nodes";
 import { listWaterBodies } from "@/backend/services/waterBodies";
 import { pingMlService } from "@/backend/services/ml";
@@ -51,10 +51,11 @@ async function MlWorkerStatusRow() {
 }
 
 export default async function AdminOverviewPage() {
-  const [waterBodies, nodes, alerts] = await Promise.all([
+  const [waterBodies, nodes, alerts, openAlertCount] = await Promise.all([
     listWaterBodies(),
     listEsp32Nodes(),
-    listAlerts({ limit: 4 }),
+    listAlerts({ limit: 2 }),
+    countOpenAlerts(),
   ]);
   const tier2Status = getTier2Status();
   const cdseConfigured = Boolean(
@@ -62,11 +63,10 @@ export default async function AdminOverviewPage() {
   );
 
   const offlineNodes = nodes.filter((n) => n.status === "offline").length;
-  const openAlerts = alerts.length;
   const kpis = [
     { value: nodes.length > 0 ? `${Math.round(((nodes.length - offlineNodes) / nodes.length) * 100)}%` : "—", label: "Active nodes online" },
     { value: String(offlineNodes), label: "Offline devices (> 6h)" },
-    { value: String(openAlerts), label: "Open alerts" },
+    { value: String(openAlertCount), label: "Open alerts" },
     { value: String(waterBodies.length), label: "Monitored water bodies" },
   ];
 

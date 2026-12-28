@@ -2,7 +2,8 @@ import { createClient } from "@/backend/supabase/server";
 
 /**
  * Privacy-first analytics service backed by Supabase `public.page_views`.
- * Zero cookies, zero PII — tracks only route, viewport bucket, and theme.
+ * Zero cookies, zero PII — tracks route, viewport bucket, theme, daily-rotated
+ * anonymous session hash, and optional duration in seconds.
  */
 
 export interface PageVisitStat {
@@ -45,6 +46,8 @@ export interface TrackEventInput {
   route: string;
   viewport: "mobile" | "tablet" | "desktop";
   theme: "light" | "dark";
+  sessionHash?: string | null;
+  durationSec?: number | null;
 }
 
 const ROUTE_LABELS: Record<string, string> = {
@@ -71,6 +74,23 @@ function labelForRoute(route: string): string {
   return route;
 }
 
+function formatDuration(sec: number | null): string {
+  if (sec === null || !Number.isFinite(sec) || sec <= 0) return "—";
+  const rounded = Math.round(sec);
+  if (rounded < 60) return `${rounded}s`;
+  const m = Math.floor(rounded / 60);
+  const s = rounded % 60;
+  return `${m}m ${s}s`;
+}
+
+function formatTrend(current: number, previous: number): string {
+  if (previous <= 0) {
+    return current > 0 ? "New" : "0%";
+  }
+  const pct = Math.round(((current - previous) / previous) * 100);
+  return `${pct >= 0 ? "+" : ""}${pct}%`;
+}
+
 export async function recordPageView(input: TrackEventInput) {
   const supabase = await createClient();
   const safeViewport =
@@ -78,11 +98,24 @@ export async function recordPageView(input: TrackEventInput) {
       ? input.viewport
       : "desktop";
   const safeTheme = input.theme === "dark" ? "dark" : "light";
+  const safeSession =
+    typeof input.sessionHash === "string" && input.sessionHash.trim()
+      ? input.sessionHash.trim().slice(0, 64)
+      : null;
+  const safeDuration =
+    typeof input.durationSec === "number" &&
+    Number.isFinite(input.durationSec) &&
+    input.durationSec >= 0 &&
+    input.durationSec <= 86400
+      ? Math.round(input.durationSec)
+      : null;
 
   const { error } = await supabase.from("page_views").insert({
     route: input.route.slice(0, 200),
     viewport: safeViewport,
     theme: safeTheme,
+    session_hash: safeSession,
+    duration_sec: safeDuration,
   });
 
   if (error) {
@@ -93,7 +126,7 @@ export async function recordPageView(input: TrackEventInput) {
 }
 
 function buildTrafficSeries(
-  rows: { created_at: string }[],
+  rows: { created_at: string; session_hash: string | null }[],
   range: string
 ): TrafficPoint[] {
   const now = new Date();
@@ -116,6 +149,7 @@ function buildTrafficSeries(
   const bucketMs = totalWindowMs / bucketCount;
   const startMs = now.getTime() - totalWindowMs;
   const counts = new Array<number>(bucketCount).fill(0);
+  const sessions = Array.from({ length: bucketCount }, () => new Set<string>());
 
   for (const row of rows) {
     const t = new Date(row.created_at).getTime();
@@ -125,6 +159,7 @@ function buildTrafficSeries(
       Math.max(0, Math.floor((t - startMs) / bucketMs))
     );
     counts[idx] += 1;
+    if (row.session_hash) sessions[idx].add(row.session_hash);
   }
 
   return counts.map((views, i) => {
@@ -143,7 +178,7 @@ function buildTrafficSeries(
       label,
       iso: bucketDate.toISOString(),
       views,
-      visitors: views > 0 ? Math.max(1, Math.round(views * 0.68)) : 0,
+      visitors: sessions[i].size,
     };
   });
 }
@@ -160,28 +195,49 @@ export async function getSiteAnalyticsSummary(
         : range === "90 d" || range === "90d"
           ? 90
           : 30;
-  const sinceIso = new Date(
-    Date.now() - windowDays * 24 * 60 * 60 * 1000
-  ).toISOString();
+  const windowMs = windowDays * 24 * 60 * 60 * 1000;
+  const sinceIso = new Date(Date.now() - windowMs).toISOString();
+  const prevSinceIso = new Date(Date.now() - windowMs * 2).toISOString();
 
-  const [{ data: views }, { count: followCount }, { count: reportCount }] =
-    await Promise.all([
-      supabase
-        .from("page_views")
-        .select("route, viewport, theme, created_at")
-        .gte("created_at", sinceIso)
-        .limit(5000),
-      supabase
-        .from("followed_water_bodies")
-        .select("water_body_id", { count: "exact", head: true }),
-      supabase
-        .from("community_reports")
-        .select("id", { count: "exact", head: true }),
-    ]);
+  const [
+    { data: views },
+    { data: prevViews },
+    { count: followCount },
+    { count: reportCount },
+  ] = await Promise.all([
+    supabase
+      .from("page_views")
+      .select("route, viewport, theme, session_hash, duration_sec, created_at")
+      .gte("created_at", sinceIso)
+      .limit(5000),
+    supabase
+      .from("page_views")
+      .select("route")
+      .gte("created_at", prevSinceIso)
+      .lt("created_at", sinceIso)
+      .limit(5000),
+    supabase
+      .from("followed_water_bodies")
+      .select("water_body_id", { count: "exact", head: true }),
+    supabase
+      .from("community_reports")
+      .select("id", { count: "exact", head: true }),
+  ]);
 
   const rows = views ?? [];
+  const prevRows = prevViews ?? [];
   const total = rows.length;
+
   const countsByRoute = new Map<string, number>();
+  const prevCountsByRoute = new Map<string, number>();
+  const sessionsByRoute = new Map<string, Set<string>>();
+  const durationByRoute = new Map<string, number[]>();
+  const allSessions = new Set<string>();
+  const allDurations: number[] = [];
+
+  for (const r of prevRows) {
+    prevCountsByRoute.set(r.route, (prevCountsByRoute.get(r.route) ?? 0) + 1);
+  }
 
   let mobile = 0;
   let desktop = 0;
@@ -191,6 +247,17 @@ export async function getSiteAnalyticsSummary(
 
   for (const row of rows) {
     countsByRoute.set(row.route, (countsByRoute.get(row.route) ?? 0) + 1);
+    if (row.session_hash) {
+      allSessions.add(row.session_hash);
+      if (!sessionsByRoute.has(row.route)) sessionsByRoute.set(row.route, new Set());
+      sessionsByRoute.get(row.route)!.add(row.session_hash);
+    }
+    if (typeof row.duration_sec === "number" && row.duration_sec > 0) {
+      allDurations.push(row.duration_sec);
+      if (!durationByRoute.has(row.route)) durationByRoute.set(row.route, []);
+      durationByRoute.get(row.route)!.push(row.duration_sec);
+    }
+
     if (row.viewport === "mobile") mobile += 1;
     else if (row.viewport === "tablet") tablet += 1;
     else desktop += 1;
@@ -200,6 +267,8 @@ export async function getSiteAnalyticsSummary(
 
   const pct = (n: number, denom: number) =>
     denom > 0 ? Math.round((n / denom) * 100) : 0;
+  const mean = (arr: number[]) =>
+    arr.length > 0 ? arr.reduce((s, v) => s + v, 0) / arr.length : null;
 
   const topPages: PageVisitStat[] = Array.from(countsByRoute.entries())
     .sort((a, b) => b[1] - a[1])
@@ -208,10 +277,10 @@ export async function getSiteAnalyticsSummary(
       route,
       label: labelForRoute(route),
       views: count,
-      uniqueVisitors: Math.max(1, Math.round(count * 0.7)),
-      avgTime: "—",
+      uniqueVisitors: sessionsByRoute.get(route)?.size ?? 0,
+      avgTime: formatDuration(mean(durationByRoute.get(route) ?? [])),
       topAction: route.startsWith("/water-bodies/") ? "Lake viewed" : "Page view",
-      trendPct: "Live",
+      trendPct: formatTrend(count, prevCountsByRoute.get(route) ?? 0),
     }));
 
   const follows = followCount ?? 0;
@@ -219,9 +288,9 @@ export async function getSiteAnalyticsSummary(
 
   return {
     totalVisits30d: total,
-    visitsDeltaPct: total > 0 ? "Live" : "0%",
-    uniqueVisitors: total > 0 ? Math.max(1, Math.round(total * 0.65)) : 0,
-    avgSessionDuration: "—",
+    visitsDeltaPct: formatTrend(total, prevRows.length),
+    uniqueVisitors: allSessions.size,
+    avgSessionDuration: formatDuration(mean(allDurations)),
     citizenActions: follows + reports,
     deviceSplit: {
       mobilePct: total > 0 ? pct(mobile, total) : 0,

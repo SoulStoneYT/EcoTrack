@@ -30,6 +30,7 @@ export interface WaterBody {
   location: string;
   status: WaterStatus;
   sourceType: SourceType;
+  dataMode?: "hardware" | "simulated" | "satellite";
   freshness: "Current" | "Stale" | "Offline";
   wqi: number;
   updatedAt: string;
@@ -39,6 +40,7 @@ export interface WaterBody {
     acquiredAt: string;
     waterExtentHa: string;
     cloudCoverPct: number;
+    previewImageUrl?: string | null;
   };
   coordinates: {
     lat: number;
