@@ -18,6 +18,7 @@ import {
 } from "@/frontend/components";
 import { useUserRole } from "@/frontend/context/RoleContext";
 import type { WaterBody } from "@/frontend/data/mock-ecotrack";
+import { useI18n } from "@/i18n";
 
 const CATEGORIES = [
   "Algae / Odor",
@@ -31,6 +32,7 @@ const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 export default function CommunityReportFormPage() {
   const { profile, loading: authLoading } = useUserRole();
+  const { t, tEnum } = useI18n();
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [waterBodies, setWaterBodies] = React.useState<WaterBody[]>([]);
@@ -66,11 +68,11 @@ export default function CommunityReportFormPage() {
   const handleSelectFile = (file: File | undefined) => {
     if (!file) return;
     if (!ALLOWED_TYPES.has(file.type)) {
-      setError("Please attach a JPEG, PNG, or WebP image.");
+      setError(t("reportIssue.errType"));
       return;
     }
     if (file.size > MAX_BYTES) {
-      setError("Image must be 5 MB or smaller.");
+      setError(t("reportIssue.errSize"));
       return;
     }
     setError(undefined);
@@ -89,11 +91,11 @@ export default function CommunityReportFormPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!profile) {
-      setError("Please sign in before submitting an observation.");
+      setError(t("reportIssue.errSignIn"));
       return;
     }
     if (!description.trim()) {
-      setError("Please describe what you observed.");
+      setError(t("reportIssue.errDesc"));
       return;
     }
 
@@ -116,7 +118,7 @@ export default function CommunityReportFormPage() {
           });
 
         if (uploadError) {
-          setError(`Photo upload failed: ${uploadError.message}`);
+          setError(t("reportIssue.errUpload", { msg: uploadError.message }));
           return;
         }
 
@@ -144,14 +146,14 @@ export default function CommunityReportFormPage() {
 
       if (!res.ok) {
         const data = (await res.json()) as { error?: string };
-        setError(data.error ?? "Could not submit observation.");
+        setError(data.error ?? t("reportIssue.errSubmit"));
         return;
       }
 
       setSubmitted(true);
       clearPhoto();
     } catch {
-      setError("Network error while submitting report.");
+      setError(t("reportIssue.errNetwork"));
     } finally {
       setSubmitting(false);
     }
@@ -162,16 +164,16 @@ export default function CommunityReportFormPage() {
       <div className="mx-auto max-w-[720px] space-y-6 px-4 py-8 md:px-6">
         <div>
           <h1 className="font-display text-3xl font-bold text-text-primary">
-            Submit Community Observation
+            {t("reportIssue.title")}
           </h1>
           <p className="mt-1 text-base text-text-secondary">
-            Report visible water changes or hardware issues for admin review.
+            {t("reportIssue.subtitle")}
           </p>
         </div>
 
         {authLoading ? (
           <SkeletonRegion
-            label="Loading observation form"
+            label={t("reportIssue.loading")}
             className="space-y-5 rounded-lg border border-border-default bg-bg-surface p-6"
           >
             <div className="space-y-1.5">
@@ -194,25 +196,23 @@ export default function CommunityReportFormPage() {
         ) : !profile ? (
           <div className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-4">
             <p className="text-sm text-text-secondary">
-              Sign in with your EcoTrack account to submit observations and attach
-              photos stored securely in Supabase Storage.
+              {t("reportIssue.signInPrompt")}
             </p>
             <Link
               href="/account?next=/report-issue"
               className="inline-flex h-[42px] items-center justify-center rounded-lg bg-bg-brand px-5 text-sm font-medium text-text-on-brand hover:bg-bg-brand-strong transition-colors"
             >
-              Sign in to report
+              {t("reportIssue.signInToReport")}
             </Link>
           </div>
         ) : submitted ? (
           <div className="rounded-lg border border-status-good-fg bg-status-good-bg p-6 space-y-3">
-            <StatusBadge status="good" label="Submitted for review" />
+            <StatusBadge status="good" label={t("reportIssue.submittedBadge")} />
             <h2 className="font-display text-xl font-semibold text-text-primary">
-              Thank you — observation logged for {waterBody}
+              {t("reportIssue.thankYouTitle", { waterBody })}
             </h2>
             <p className="text-sm text-text-secondary">
-              Category: {category}. Our review queue team will cross-check
-              against the latest ESP32 and Sentinel-2 data.
+              {t("reportIssue.thankYouDesc", { category: tEnum("category", category) })}
             </p>
             <Button
               variant="secondary"
@@ -221,7 +221,7 @@ export default function CommunityReportFormPage() {
                 setDescription("");
               }}
             >
-              Submit another report
+              {t("reportIssue.submitAnother")}
             </Button>
           </div>
         ) : (
@@ -231,7 +231,7 @@ export default function CommunityReportFormPage() {
           >
             <FormField
               id="report-water-body"
-              label="Water body / Location"
+              label={t("reportIssue.waterBodyLabel")}
               value={waterBody}
               onChange={(e) => setWaterBody(e.target.value)}
               list="known-water-bodies"
@@ -248,7 +248,7 @@ export default function CommunityReportFormPage() {
                 id="report-category-label"
                 className="block text-sm font-medium text-text-primary"
               >
-                Category
+                {t("reportIssue.categoryLabel")}
               </span>
               <div
                 className="flex flex-wrap gap-2"
@@ -261,7 +261,7 @@ export default function CommunityReportFormPage() {
                     active={category === cat}
                     onClick={() => setCategory(cat)}
                   >
-                    {cat}
+                    {tEnum("category", cat)}
                   </FilterChip>
                 ))}
               </div>
@@ -269,7 +269,7 @@ export default function CommunityReportFormPage() {
 
             <div className="space-y-1.5">
               <span className="block text-sm font-medium text-text-primary">
-                Photo (optional · JPEG, PNG, WebP · max 5 MB)
+                {t("reportIssue.photoLabel")}
               </span>
               <input
                 ref={fileInputRef}
@@ -282,11 +282,13 @@ export default function CommunityReportFormPage() {
                 <div className="relative overflow-hidden rounded-lg border border-border-default bg-bg-page p-2">
                   <ImageLightbox
                     src={photoPreview}
-                    alt="Selected observation preview"
-                    title={photoFile?.name ?? "Observation preview"}
+                    alt={t("reportIssue.previewAlt")}
+                    title={photoFile?.name ?? t("reportIssue.previewTitle")}
                     caption={
                       photoFile
-                        ? `${(photoFile.size / 1024).toFixed(0)} KB · Click outside or press Escape to close`
+                        ? t("reportIssue.previewCaption", {
+                            size: (photoFile.size / 1024).toFixed(0),
+                          })
                         : undefined
                     }
                     allowOpenOriginal={false}
@@ -296,7 +298,7 @@ export default function CommunityReportFormPage() {
                   <button
                     type="button"
                     onClick={clearPhoto}
-                    aria-label="Remove selected photo"
+                    aria-label={t("reportIssue.removePhoto")}
                     className="absolute right-4 top-4 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full bg-bg-chrome/90 text-text-on-chrome shadow-sm hover:bg-bg-chrome cursor-pointer"
                   >
                     <X className="h-4 w-4" aria-hidden />
@@ -317,7 +319,7 @@ export default function CommunityReportFormPage() {
                   className="flex h-28 w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border-strong bg-bg-page text-sm text-text-secondary hover:border-text-primary hover:text-text-primary transition-colors cursor-pointer"
                 >
                   <Upload className="h-5 w-5" aria-hidden />
-                  <span>Click or drag photo to attach</span>
+                  <span>{t("reportIssue.dropPrompt")}</span>
                 </button>
               )}
             </div>
@@ -327,7 +329,7 @@ export default function CommunityReportFormPage() {
                 htmlFor="report-description"
                 className="block text-sm font-medium text-text-primary"
               >
-                Description
+                {t("reportIssue.descriptionLabel")}
               </label>
               <textarea
                 id="report-description"
@@ -335,7 +337,7 @@ export default function CommunityReportFormPage() {
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 aria-invalid={Boolean(error)}
-                placeholder="Describe color, odor, location along the shoreline..."
+                placeholder={t("reportIssue.descriptionPlaceholder")}
                 className={[
                   "w-full rounded-lg bg-bg-surface p-3 text-sm text-text-primary placeholder:text-text-secondary focus:outline-none",
                   error
@@ -351,7 +353,7 @@ export default function CommunityReportFormPage() {
             </div>
 
             <Button type="submit" variant="primary" fullWidth loading={submitting}>
-              {submitting ? "Uploading & submitting..." : "Submit observation"}
+              {submitting ? t("reportIssue.submittingBtn") : t("reportIssue.submitBtn")}
             </Button>
           </form>
         )}

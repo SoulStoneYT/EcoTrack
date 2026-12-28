@@ -3,6 +3,7 @@
 import * as React from "react";
 import { createClient } from "@/backend/supabase/client";
 import { getSafeNextPath } from "@/frontend/utils/safeRedirect";
+import { useI18n } from "@/i18n";
 
 export interface GoogleSignInButtonProps {
   /** Safe same-origin path to return to after OAuth completes. Defaults to "/account". */
@@ -18,10 +19,11 @@ export interface GoogleSignInButtonProps {
  */
 export function GoogleSignInButton({
   nextPath,
-  label = "Continue with Google",
+  label,
   onError,
   className = "",
 }: GoogleSignInButtonProps) {
+  const { t } = useI18n();
   const [loading, setLoading] = React.useState(false);
 
   const handleClick = async () => {
@@ -40,7 +42,7 @@ export function GoogleSignInButton({
         setLoading(false);
       }
     } catch {
-      onError?.("Could not start Google sign-in. Please try again.");
+      onError?.(t("account.googleError"));
       setLoading(false);
     }
   };
@@ -82,18 +84,19 @@ export function GoogleSignInButton({
           d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
         />
       </svg>
-      <span>{loading ? "Redirecting to Google..." : label}</span>
+      <span>{loading ? t("account.redirectingGoogle") : (label ?? t("account.continueGoogle"))}</span>
     </button>
   );
 }
 
 /** Subtle horizontal "or" divider used between email/password and OAuth buttons. */
-export function AuthDivider({ label = "or" }: { label?: string }) {
+export function AuthDivider({ label }: { label?: string }) {
+  const { t } = useI18n();
   return (
     <div className="relative flex items-center py-1" role="separator">
       <div className="flex-1 border-t border-border-default" />
       <span className="px-3 text-xs font-medium uppercase tracking-[0.5px] text-text-secondary">
-        {label}
+        {label ?? t("common.or")}
       </span>
       <div className="flex-1 border-t border-border-default" />
     </div>

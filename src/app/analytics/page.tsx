@@ -16,11 +16,13 @@ import {
 } from "@/frontend/components";
 import { ComparisonChartCard } from "@/frontend/components/domain/ComparisonChartCard";
 import type { WaterBody } from "@/frontend/data/mock-ecotrack";
+import { useI18n } from "@/i18n";
 
 type Season = "Monsoon" | "Winter" | "Summer";
 type ViewMode = "split" | "overlay";
 
 function AnalyticsContent() {
+  const { t, tEnum } = useI18n();
   const searchParams = useSearchParams();
   const rawSeason = searchParams.get("season");
   const initialSeason: Season =
@@ -95,10 +97,10 @@ function AnalyticsContent() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="font-display text-3xl font-bold text-text-primary">
-              Water Quality Analytics
+              {t("analytics.title")}
             </h1>
             <p className="mt-1 text-base text-text-secondary">
-              Compare two water bodies side-by-side or overlaid on shared axes.
+              {t("analytics.subtitle")}
             </p>
           </div>
           <Button
@@ -107,7 +109,7 @@ function AnalyticsContent() {
             disabled={waterBodies.length === 0}
           >
             <Download className="h-4 w-4" aria-hidden />
-            <span>Export CSV</span>
+            <span>{t("common.exportCsv")}</span>
           </Button>
         </div>
 
@@ -115,10 +117,10 @@ function AnalyticsContent() {
           <div
             className="flex flex-wrap items-center gap-2"
             role="group"
-            aria-label="Seasonal view"
+            aria-label={t("analytics.seasonalViewAria")}
           >
             <span className="mr-2 text-sm font-medium text-text-secondary">
-              Seasonal view:
+              {t("analytics.seasonalViewLabel")}
             </span>
             {(["Monsoon", "Winter", "Summer"] as const).map((s) => (
               <FilterChip
@@ -126,7 +128,7 @@ function AnalyticsContent() {
                 active={season === s}
                 onClick={() => setSeason(s)}
               >
-                {s}
+                {tEnum("season", s)}
               </FilterChip>
             ))}
           </div>
@@ -134,25 +136,25 @@ function AnalyticsContent() {
           <div
             className="flex flex-wrap items-center gap-2"
             role="group"
-            aria-label="Chart layout"
+            aria-label={t("analytics.chartLayoutAria")}
           >
             <FilterChip
               active={viewMode === "overlay"}
               onClick={() => setViewMode("overlay")}
             >
-              Overlay chart
+              {t("analytics.overlayChart")}
             </FilterChip>
             <FilterChip
               active={viewMode === "split"}
               onClick={() => setViewMode("split")}
             >
-              Side-by-side
+              {t("analytics.sideBySide")}
             </FilterChip>
           </div>
         </div>
 
         {loading ? (
-          <SkeletonRegion label="Loading live analytics" className="space-y-6">
+          <SkeletonRegion label={t("analytics.loading")} className="space-y-6">
             <ComparisonChartSkeleton />
             <div className="grid gap-6 lg:grid-cols-2">
               {Array.from({ length: 2 }).map((_, idx) => (
@@ -200,7 +202,10 @@ function AnalyticsContent() {
                         {wb.name}
                       </h2>
                       <p className="text-xs text-text-secondary">
-                        {wb.location} · {season} baseline
+                        {t("analytics.baseline", {
+                          location: wb.location,
+                          season: tEnum("season", season),
+                        })}
                       </p>
                     </div>
                     <StatusBadge status={wb.status} />
@@ -213,7 +218,7 @@ function AnalyticsContent() {
                         className="rounded-lg bg-bg-subtle p-3"
                       >
                         <div className="text-xs text-text-secondary">
-                          {r.parameter}
+                          {tEnum("parameter", r.parameter)}
                         </div>
                         <div className="mt-1 font-mono text-lg font-bold text-text-primary">
                           {r.value}{" "}

@@ -17,17 +17,18 @@ import { ChartPlotSkeleton } from "@/frontend/components/skeletons/DomainSkeleto
 import { RefetchOverlay } from "@/frontend/components/skeletons/SkeletonPrimitives";
 import type { SeriesPoint } from "@/backend/services/waterBodies";
 import type { WaterBody } from "@/frontend/data/mock-ecotrack";
+import { useI18n } from "@/i18n";
 
 type Parameter = "TDS" | "Turbidity" | "Temp.";
 type Range = "24 h" | "7 d" | "30 d";
 
 const PARAM_CONFIG: Record<
   Parameter,
-  { key: "tds" | "turbidity" | "temperature"; unit: string; limit: number; limitLabel: string }
+  { key: "tds" | "turbidity" | "temperature"; unit: string; limit: number; limitLabelKey: "charts.limitLabelCpcb" | "charts.limitLabelWho" | "charts.limitLabelTemp" }
 > = {
-  TDS: { key: "tds", unit: "ppm", limit: 500, limitLabel: "CPCB 500 ppm" },
-  Turbidity: { key: "turbidity", unit: "NTU", limit: 5.0, limitLabel: "WHO 5.0 NTU" },
-  "Temp.": { key: "temperature", unit: "°C", limit: 35, limitLabel: "Limit 35 °C" },
+  TDS: { key: "tds", unit: "ppm", limit: 500, limitLabelKey: "charts.limitLabelCpcb" },
+  Turbidity: { key: "turbidity", unit: "NTU", limit: 5.0, limitLabelKey: "charts.limitLabelWho" },
+  "Temp.": { key: "temperature", unit: "°C", limit: 35, limitLabelKey: "charts.limitLabelTemp" },
 };
 
 /**
@@ -41,6 +42,7 @@ export function ComparisonChartCard({
   lakeA: WaterBody;
   lakeB: WaterBody;
 }) {
+  const { t, tEnum, intlLocale } = useI18n();
   const [param, setParam] = React.useState<Parameter>("TDS");
   const [range, setRange] = React.useState<Range>("7 d");
   const [seriesA, setSeriesA] = React.useState<SeriesPoint[]>([]);
@@ -83,8 +85,8 @@ export function ComparisonChartCard({
       const label = Number.isNaN(date.getTime())
         ? `#${i + 1}`
         : range === "24 h"
-          ? date.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false })
-          : date.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+          ? new Intl.DateTimeFormat(intlLocale, { hour: "2-digit", minute: "2-digit", hour12: false, numberingSystem: "latn" }).format(date)
+          : new Intl.DateTimeFormat(intlLocale, { day: "numeric", month: "short", numberingSystem: "latn" }).format(date);
       rows.push({
         label,
         a: ptA ? Number(ptA[cfg.key].toFixed(1)) : null,
@@ -92,7 +94,7 @@ export function ComparisonChartCard({
       });
     }
     return rows;
-  }, [seriesA, seriesB, cfg.key, range]);
+  }, [seriesA, seriesB, cfg.key, range, intlLocale]);
 
   const isInitialLoading = loading && seriesA.length === 0 && seriesB.length === 0;
   const isRefetching = loading && !isInitialLoading;
@@ -102,19 +104,19 @@ export function ComparisonChartCard({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-xl font-semibold text-text-primary">
-            Overlay Comparison: {lakeA.name} vs {lakeB.name}
+            {t("charts.overlayTitle", { lakeA: lakeA.name, lakeB: lakeB.name })}
           </h2>
           <p className="text-xs text-text-secondary">
             {isInitialLoading
-              ? "Loading series..."
-              : `Shared axes · ${cfg.unit} · hover to compare exact readings`}
+              ? t("charts.loadingSeries")
+              : t("charts.sharedAxes", { unit: cfg.unit })}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {(["TDS", "Turbidity", "Temp."] as Parameter[]).map((p) => (
             <FilterChip key={p} active={param === p} onClick={() => setParam(p)}>
-              {p}
+              {tEnum("parameter", p)}
             </FilterChip>
           ))}
         </div>
@@ -123,7 +125,7 @@ export function ComparisonChartCard({
       {isInitialLoading ? (
         <ChartPlotSkeleton heightClass="h-80" />
       ) : (
-        <RefetchOverlay active={isRefetching} label="Updating..." className="h-80 w-full min-w-0">
+        <RefetchOverlay active={isRefetching} label={t("charts.updating")} className="h-80 w-full min-w-0">
           <div className="h-80 w-full min-w-0">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={merged} margin={{ top: 14, right: 16, left: -8, bottom: 4 }}>
@@ -146,7 +148,7 @@ export function ComparisonChartCard({
               stroke="var(--status-critical-fg)"
               strokeDasharray="5 4"
               strokeWidth={1.5}
-              label={{ value: cfg.limitLabel, position: "insideTopRight", fill: "var(--status-critical-fg)", fontSize: 10 }}
+              label={{ value: t(cfg.limitLabelKey), position: "insideTopRight", fill: "var(--status-critical-fg)", fontSize: 10 }}
             />
             <Tooltip
               contentStyle={{

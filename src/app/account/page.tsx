@@ -24,6 +24,7 @@ import {
 import { useUserRole } from "@/frontend/context/RoleContext";
 import { evaluatePassword } from "@/frontend/utils/password";
 import { getSafeNextPath } from "@/frontend/utils/safeRedirect";
+import { profileLanguageToLocale, useI18n } from "@/i18n";
 
 type Language = "English" | "हिन्दी" | "मराठी";
 
@@ -36,6 +37,7 @@ function AccountContent() {
   const authErrorParam = searchParams.get("error");
 
   const { role, profile, loading, refresh, signOut, signOutAll } = useUserRole();
+  const { t, tEnum, locale, setLocale } = useI18n();
 
   const [activeTab, setActiveTab] = React.useState<"signin" | "create">("signin");
   const [signInEmail, setSignInEmail] = React.useState("");
@@ -56,7 +58,7 @@ function AccountContent() {
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(
     authErrorParam === "invalid_link"
-      ? "That sign-in or verification link is invalid or expired. Please try again."
+      ? t("account.errInvalidLink")
       : null
   );
   const [notice, setNotice] = React.useState<string | null>(null);
@@ -104,10 +106,10 @@ function AccountContent() {
         setError(err.message);
         return;
       }
-      setNotice("If that email is awaiting verification, we sent a new link.");
+      setNotice(t("account.noticeResend"));
       setResendCooldown(RESEND_COOLDOWN_SEC);
     } catch {
-      setError("Could not resend verification email right now.");
+      setError(t("account.errResend"));
     } finally {
       setResending(false);
     }
@@ -129,12 +131,12 @@ function AccountContent() {
         const msg = err.message.toLowerCase();
         if (msg.includes("invalid login credentials")) {
           // Neutral wording prevents account enumeration
-          setError("Invalid email or password.");
+          setError(t("account.errInvalidCreds"));
         } else if (msg.includes("email not confirmed")) {
-          setError("Please verify your email address before signing in.");
+          setError(t("account.errEmailNotConfirmed"));
           setShowUnverifiedResend(true);
         } else if (msg.includes("rate limit") || err.status === 429) {
-          setError("Too many attempts. Please wait a moment and try again.");
+          setError(t("account.errRateLimit"));
         } else {
           setError(err.message);
         }
@@ -146,7 +148,7 @@ function AccountContent() {
         router.push(nextPath);
       }
     } catch {
-      setError("Unable to reach authentication service.");
+      setError(t("account.errReachAuth"));
     } finally {
       setSubmitting(false);
     }
@@ -158,11 +160,11 @@ function AccountContent() {
     setNotice(null);
 
     if (!pwEval.isStrong) {
-      setError("Please choose a stronger password that meets all requirements.");
+      setError(t("account.errWeakPassword"));
       return;
     }
     if (signUpPassword !== confirmPassword) {
-      setError("Passwords do not match.");
+      setError(t("account.errPasswordMismatch"));
       return;
     }
 
@@ -182,7 +184,7 @@ function AccountContent() {
       if (err) {
         const msg = err.message.toLowerCase();
         if (msg.includes("rate limit") || err.status === 429) {
-          setError("Too many requests. Please wait a moment and try again.");
+          setError(t("account.errRateLimitReq"));
         } else {
           setError(err.message);
         }
@@ -200,7 +202,7 @@ function AccountContent() {
         setResendCooldown(RESEND_COOLDOWN_SEC);
       }
     } catch {
-      setError("Unable to create account right now.");
+      setError(t("account.errCreate"));
     } finally {
       setSubmitting(false);
     }
@@ -212,11 +214,11 @@ function AccountContent() {
     setPwNotice(null);
 
     if (!newPwEval.isStrong) {
-      setPwError("New password must meet all strength requirements.");
+      setPwError(t("account.errNewWeakPassword"));
       return;
     }
     if (newPassword !== confirmNewPassword) {
-      setPwError("Passwords do not match.");
+      setPwError(t("account.errPasswordMismatch"));
       return;
     }
 
@@ -232,9 +234,9 @@ function AccountContent() {
       }
       setNewPassword("");
       setConfirmNewPassword("");
-      setPwNotice("Password updated successfully.");
+      setPwNotice(t("account.passwordUpdated"));
     } catch {
-      setPwError("Could not update password right now.");
+      setPwError(t("account.passwordUpdateError"));
     } finally {
       setPwSaving(false);
     }
@@ -246,9 +248,9 @@ function AccountContent() {
     setNotice(null);
     try {
       await signOutAll();
-      setNotice("Signed out of all devices.");
+      setNotice(t("account.signedOutAll"));
     } catch {
-      setError("Could not sign out of all devices right now.");
+      setError(t("account.signOutAllError"));
     } finally {
       setSigningOutAll(false);
     }
@@ -260,19 +262,16 @@ function AccountContent() {
     setNotice(null);
     setError(null);
     try {
-      const supabase = createClient();
-      const { error: err } = await supabase
-        .from("profiles")
-        .update({ language: lang, updated_at: new Date().toISOString() })
-        .eq("id", profile.id);
-      if (err) {
-        setError(err.message);
+      const result = await setLocale(profileLanguageToLocale(lang), {
+        persistProfile: true,
+      });
+      if (!result.ok) {
+        setError(result.error ?? t("account.languageSaveError"));
         return;
       }
-      await refresh();
-      setNotice(`Language preference saved: ${lang}.`);
+      setNotice(t("account.languageSaved", { lang }));
     } catch {
-      setError("Could not save language preference.");
+      setError(t("account.languageSaveError"));
     } finally {
       setLangSaving(false);
     }
@@ -289,12 +288,10 @@ function AccountContent() {
           </div>
           <div className="space-y-1.5">
             <h1 className="font-display text-2xl font-bold text-text-primary">
-              Check your email
+              {t("account.checkEmailTitle")}
             </h1>
             <p className="text-sm text-text-secondary leading-relaxed">
-              We sent a verification link to{" "}
-              <strong className="text-text-primary">{pendingVerifyEmail}</strong>.
-              Open the link to activate your EcoTrack account.
+              {t("account.checkEmailDesc", { email: pendingVerifyEmail })}
             </p>
           </div>
 
@@ -317,10 +314,10 @@ function AccountContent() {
               onClick={() => void handleResendConfirmation(pendingVerifyEmail)}
             >
               {resending
-                ? "Sending..."
+                ? t("common.sending")
                 : resendCooldown > 0
-                  ? `Resend email (${resendCooldown}s)`
-                  : "Resend verification email"}
+                  ? t("account.resendCooldown", { seconds: resendCooldown })
+                  : t("account.resendBtn")}
             </Button>
             <Button
               type="button"
@@ -333,7 +330,7 @@ function AccountContent() {
                 setNotice(null);
               }}
             >
-              Back to sign in
+              {t("account.backToSignIn")}
             </Button>
           </div>
         </div>
@@ -341,11 +338,10 @@ function AccountContent() {
         <div className="rounded-lg border border-border-default bg-bg-surface p-6 md:p-8 space-y-6">
           <div>
             <h1 className="font-display text-3xl font-bold text-text-primary">
-              Account
+              {t("account.title")}
             </h1>
             <p className="mt-1 text-sm text-text-secondary">
-              Sign in to follow water bodies, manage alerts, and submit
-              observations.
+              {t("account.subtitle")}
             </p>
           </div>
 
@@ -360,10 +356,10 @@ function AccountContent() {
                   className="text-xs font-semibold underline hover:no-underline disabled:opacity-60 cursor-pointer"
                 >
                   {resending
-                    ? "Sending verification email..."
+                    ? t("account.sendingVerify")
                     : resendCooldown > 0
-                      ? `Resend available in ${resendCooldown}s`
-                      : "Resend confirmation email"}
+                      ? t("account.resendAvailableIn", { seconds: resendCooldown })
+                      : t("account.resendConfirm")}
                 </button>
               )}
             </div>
@@ -384,15 +380,15 @@ function AccountContent() {
             }}
           >
             <TabsList>
-              <TabsTrigger value="signin">Sign in</TabsTrigger>
-              <TabsTrigger value="create">Create account</TabsTrigger>
+              <TabsTrigger value="signin">{t("account.signInTab")}</TabsTrigger>
+              <TabsTrigger value="create">{t("account.createTab")}</TabsTrigger>
             </TabsList>
 
             <TabsContent value="signin" className="pt-5">
               <form onSubmit={handleSignIn} className="space-y-4">
                 <FormField
                   id="signin-email"
-                  label="Email address"
+                  label={t("account.emailLabel")}
                   type="email"
                   autoComplete="email"
                   value={signInEmail}
@@ -402,7 +398,7 @@ function AccountContent() {
                 />
                 <PasswordField
                   id="signin-password"
-                  label="Password"
+                  label={t("account.passwordLabel")}
                   autoComplete="current-password"
                   value={signInPassword}
                   onChange={(e) => setSignInPassword(e.target.value)}
@@ -412,13 +408,13 @@ function AccountContent() {
                       href="/forgot-password"
                       className="text-xs font-medium text-text-link hover:underline"
                     >
-                      Forgot password?
+                      {t("account.forgotPassword")}
                     </Link>
                   }
                   required
                 />
                 <Button type="submit" variant="primary" fullWidth disabled={submitting}>
-                  {submitting ? "Signing in..." : "Sign in"}
+                  {submitting ? t("account.signingIn") : t("account.signInTab")}
                 </Button>
                 <AuthDivider />
                 <GoogleSignInButton
@@ -432,7 +428,7 @@ function AccountContent() {
               <form onSubmit={handleSignUp} className="space-y-4">
                 <FormField
                   id="signup-name"
-                  label="Full name"
+                  label={t("account.fullNameLabel")}
                   autoComplete="name"
                   value={signUpName}
                   onChange={(e) => setSignUpName(e.target.value)}
@@ -441,7 +437,7 @@ function AccountContent() {
                 />
                 <FormField
                   id="signup-email"
-                  label="Email address"
+                  label={t("account.emailLabel")}
                   type="email"
                   autoComplete="email"
                   value={signUpEmail}
@@ -451,11 +447,11 @@ function AccountContent() {
                 />
                 <PasswordField
                   id="signup-password"
-                  label="Password"
+                  label={t("account.passwordLabel")}
                   autoComplete="new-password"
                   value={signUpPassword}
                   onChange={(e) => setSignUpPassword(e.target.value)}
-                  placeholder="Create a strong password"
+                  placeholder={t("account.passwordPlaceholder")}
                   required
                 />
                 <PasswordStrengthMeter
@@ -464,12 +460,12 @@ function AccountContent() {
                 />
                 <PasswordField
                   id="signup-confirm-password"
-                  label="Confirm password"
+                  label={t("account.confirmPasswordLabel")}
                   autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Re-enter password"
-                  error={confirmMismatch ? "Passwords do not match." : undefined}
+                  placeholder={t("account.confirmPlaceholder")}
+                  error={confirmMismatch ? t("account.errPasswordMismatch") : undefined}
                   required
                 />
                 <Button
@@ -478,12 +474,12 @@ function AccountContent() {
                   fullWidth
                   disabled={submitting || !pwEval.isStrong || confirmPassword !== signUpPassword}
                 >
-                  {submitting ? "Creating account..." : "Create account"}
+                  {submitting ? t("account.creatingAccount") : t("account.createTab")}
                 </Button>
                 <AuthDivider />
                 <GoogleSignInButton
                   nextPath={nextPath}
-                  label="Sign up with Google"
+                  label={t("account.signUpGoogle")}
                   onError={(msg) => setError(msg)}
                 />
               </form>
@@ -495,7 +491,7 @@ function AccountContent() {
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border-default bg-bg-surface p-6">
             <div>
               <h1 className="font-display text-2xl font-bold text-text-primary">
-                Profile &amp; Language
+                {t("account.profileTitle")}
               </h1>
               <p className="text-sm text-text-secondary">
                 {profile.full_name ? `${profile.full_name} · ` : ""}
@@ -503,7 +499,7 @@ function AccountContent() {
               </p>
             </div>
             <Button variant="secondary" onClick={() => void signOut()}>
-              Sign out
+              {t("common.signOut")}
             </Button>
           </div>
 
@@ -520,28 +516,29 @@ function AccountContent() {
 
           <div className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-2">
             <h2 className="font-display text-lg font-semibold text-text-primary">
-              Assigned Role
+              {t("account.assignedRole")}
             </h2>
             <div className="flex flex-wrap items-center gap-3">
               <StatusBadge
                 status={role === "Admin" ? "info" : role === "Technician" ? "warning" : "good"}
-                label={role}
+                label={tEnum("role", role)}
               />
               <span className="text-xs text-text-secondary">
-                Roles are enforced in Supabase (<code className="font-mono">public.profiles.role</code>) and cannot be self-elevated.
+                {t("account.roleNote")}
               </span>
             </div>
           </div>
 
           <div className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-3">
             <h2 className="font-display text-lg font-semibold text-text-primary">
-              Language preference
+              {t("account.languageTitle")}
             </h2>
             <div className="flex flex-wrap gap-2">
               {(["English", "हिन्दी", "मराठी"] as Language[]).map((lang) => (
                 <FilterChip
                   key={lang}
-                  active={profile.language === lang}
+                  lang={profileLanguageToLocale(lang)}
+                  active={locale === profileLanguageToLocale(lang)}
                   disabled={langSaving}
                   onClick={() => void handleLanguageChange(lang)}
                 >
@@ -555,10 +552,10 @@ function AccountContent() {
           <div className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-5">
             <div>
               <h2 className="font-display text-lg font-semibold text-text-primary">
-                Security &amp; Sessions
+                {t("account.securityTitle")}
               </h2>
               <p className="mt-0.5 text-sm text-text-secondary">
-                Update your password or sign out from every active browser and device.
+                {t("account.securityDesc")}
               </p>
             </div>
 
@@ -576,11 +573,11 @@ function AccountContent() {
             <form onSubmit={handleChangePassword} className="space-y-4">
               <PasswordField
                 id="profile-new-password"
-                label="New password"
+                label={t("account.newPasswordLabel")}
                 autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Create a strong password"
+                placeholder={t("account.passwordPlaceholder")}
                 required
               />
               {newPassword.length > 0 && (
@@ -591,12 +588,12 @@ function AccountContent() {
               )}
               <PasswordField
                 id="profile-confirm-password"
-                label="Confirm new password"
+                label={t("account.confirmNewPasswordLabel")}
                 autoComplete="new-password"
                 value={confirmNewPassword}
                 onChange={(e) => setConfirmNewPassword(e.target.value)}
-                placeholder="Re-enter new password"
-                error={newConfirmMismatch ? "Passwords do not match." : undefined}
+                placeholder={t("account.confirmNewPlaceholder")}
+                error={newConfirmMismatch ? t("account.errPasswordMismatch") : undefined}
                 required
               />
               <Button
@@ -604,13 +601,13 @@ function AccountContent() {
                 variant="primary"
                 disabled={pwSaving || !newPwEval.isStrong || confirmNewPassword !== newPassword}
               >
-                {pwSaving ? "Updating password..." : "Update password"}
+                {pwSaving ? t("account.updatingPasswordBtn") : t("account.updatePasswordBtn")}
               </Button>
             </form>
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-default pt-4">
               <div className="text-xs text-text-secondary">
-                Lost a device or used a shared lab computer? Revoke all active sessions.
+                {t("account.sessionsHint")}
               </div>
               <Button
                 type="button"
@@ -619,34 +616,34 @@ function AccountContent() {
                 disabled={signingOutAll}
                 onClick={() => void handleSignOutAll()}
               >
-                {signingOutAll ? "Signing out..." : "Sign out of all devices"}
+                {signingOutAll ? `${t("common.signOut")}...` : t("account.signOutAllBtn")}
               </Button>
             </div>
           </div>
 
           <div className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-3">
             <h2 className="font-display text-lg font-semibold text-text-primary">
-              Workspace Shortcuts
+              {t("account.shortcutsTitle")}
             </h2>
             <div className="flex flex-wrap gap-3">
               <Link
                 href="/report-issue"
                 className="text-sm font-medium text-text-link hover:underline"
               >
-                Submit community report
+                {t("account.shortcutReport")}
               </Link>
               <Link
                 href="/settings/notifications"
                 className="text-sm font-medium text-text-link hover:underline"
               >
-                Notification settings
+                {t("account.shortcutNotifications")}
               </Link>
               {(role === "Technician" || role === "Admin") && (
                 <Link
                   href="/technician"
                   className="text-sm font-medium text-text-link hover:underline"
                 >
-                  Technician Field Mode
+                  {t("account.shortcutTechnician")}
                 </Link>
               )}
               {role === "Admin" && (
@@ -654,7 +651,7 @@ function AccountContent() {
                   href="/admin"
                   className="text-sm font-medium text-text-link hover:underline"
                 >
-                  Admin Console
+                  {t("account.shortcutAdmin")}
                 </Link>
               )}
               {role === "Admin" && (
@@ -662,7 +659,7 @@ function AccountContent() {
                   href="/admin/users"
                   className="text-sm font-medium text-text-link hover:underline"
                 >
-                  Manage users &amp; roles
+                  {t("account.shortcutUsers")}
                 </Link>
               )}
             </div>

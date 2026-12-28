@@ -17,6 +17,7 @@ import { StatusBadge } from "@/frontend/components/ui/StatusBadge";
 import { ChartPlotSkeleton } from "@/frontend/components/skeletons/DomainSkeletons";
 import { RefetchOverlay } from "@/frontend/components/skeletons/SkeletonPrimitives";
 import type { SeriesPoint } from "@/backend/services/waterBodies";
+import { useI18n } from "@/i18n";
 
 type Parameter = "TDS" | "Turbidity" | "Temp.";
 type Range = "24 h" | "7 d" | "30 d" | "6 mo" | "Custom";
@@ -27,7 +28,7 @@ const PARAM_META: Record<
     key: "tds" | "turbidity" | "temperature";
     unit: string;
     limit: number;
-    limitLabel: string;
+    limitLabelKey: "charts.limitLabelCpcb" | "charts.limitLabelWho" | "charts.limitLabelTemp";
     standard: string;
   }
 > = {
@@ -35,21 +36,21 @@ const PARAM_META: Record<
     key: "tds",
     unit: "ppm",
     limit: 500,
-    limitLabel: "CPCB 500 ppm",
+    limitLabelKey: "charts.limitLabelCpcb",
     standard: "CPCB Class C",
   },
   Turbidity: {
     key: "turbidity",
     unit: "NTU",
     limit: 5.0,
-    limitLabel: "WHO 5.0 NTU",
+    limitLabelKey: "charts.limitLabelWho",
     standard: "WHO",
   },
   "Temp.": {
     key: "temperature",
     unit: "°C",
     limit: 35,
-    limitLabel: "Limit 35 °C",
+    limitLabelKey: "charts.limitLabelTemp",
     standard: "Surface Guideline",
   },
 };
@@ -72,29 +73,35 @@ interface ChartRow extends SeriesPoint {
   pointStatus: "good" | "warning" | "critical";
 }
 
-function formatTickLabel(iso: string, range: Range): string {
+function formatTickLabel(iso: string, range: Range, intlLocale: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
   if (range === "24 h") {
-    return date.toLocaleTimeString("en-IN", {
+    return new Intl.DateTimeFormat(intlLocale, {
       hour: "2-digit",
       minute: "2-digit",
       hour12: false,
-    });
+      numberingSystem: "latn",
+    }).format(date);
   }
-  return date.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  return new Intl.DateTimeFormat(intlLocale, {
+    day: "numeric",
+    month: "short",
+    numberingSystem: "latn",
+  }).format(date);
 }
 
-function formatFullTime(iso: string): string {
+function formatFullTime(iso: string, intlLocale: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString("en-IN", {
+  return new Intl.DateTimeFormat(intlLocale, {
     day: "numeric",
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
-  });
+    numberingSystem: "latn",
+  }).format(date);
 }
 
 function getDotColor(status: "good" | "warning" | "critical"): string {
@@ -111,6 +118,7 @@ export function ChartCard({
   /** When provided, fetches live time-bucketed sensor readings from `/api/water-bodies/[slug]`. */
   waterBodySlug?: string;
 }) {
+  const { t, tEnum, intlLocale } = useI18n();
   const [param, setParam] = React.useState<Parameter>("TDS");
   const [range, setRange] = React.useState<Range>("7 d");
   const [customFrom, setCustomFrom] = React.useState("");
@@ -175,8 +183,8 @@ export function ChartCard({
             : "good";
       return {
         ...pt,
-        timeLabel: formatTickLabel(pt.recordedAt, range),
-        fullTime: formatFullTime(pt.recordedAt),
+        timeLabel: formatTickLabel(pt.recordedAt, range, intlLocale),
+        fullTime: formatFullTime(pt.recordedAt, intlLocale),
         value: Number(val.toFixed(param === "TDS" ? 0 : 1)),
         delta:
           prev !== null
@@ -185,7 +193,7 @@ export function ChartCard({
         pointStatus,
       };
     });
-  }, [rawPoints, meta.key, meta.limit, param, range]);
+  }, [rawPoints, meta.key, meta.limit, param, range, intlLocale]);
 
   const values = chartData.map((d) => d.value);
   const minVal = Math.min(...values);
@@ -226,16 +234,20 @@ export function ChartCard({
           {waterBodySlug && (
             <span className="font-mono text-[11px] text-text-secondary">
               {loading
-                ? "Loading..."
+                ? t("common.loading")
                 : isLive
-                  ? `Live · ${chartData.length} pts`
-                  : "Sample baseline"}
+                  ? t("charts.livePoints", { count: chartData.length })
+                  : t("charts.sampleBaseline")}
             </span>
           )}
           {breachCount > 0 && (
             <StatusBadge
               status="critical"
-              label={`${breachCount} breach${breachCount > 1 ? "es" : ""}`}
+              label={
+                breachCount === 1
+                  ? t("charts.breachSingular", { count: breachCount })
+                  : t("charts.breachPlural", { count: breachCount })
+              }
             />
           )}
         </div>
@@ -246,13 +258,13 @@ export function ChartCard({
           className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-border-default px-3 py-1.5 text-xs font-medium text-text-secondary hover:border-text-primary hover:text-text-primary transition-colors cursor-pointer md:min-h-0 md:px-2.5"
         >
           <Download className="h-3.5 w-3.5" aria-hidden />
-          <span>CSV</span>
+          <span>{t("common.csv")}</span>
         </button>
       </div>
 
       {/* Parameter chips */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Chart parameter">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("charts.parameterAria")}>
           {(["TDS", "Turbidity", "Temp."] as Parameter[]).map((p) => (
             <FilterChip
               key={p}
@@ -262,12 +274,16 @@ export function ChartCard({
                 setPinnedPoint(null);
               }}
             >
-              {p}
+              {tEnum("parameter", p)}
             </FilterChip>
           ))}
         </div>
         <span className="font-mono text-[11px] text-text-secondary">
-          {meta.standard} limit: {meta.limit} {meta.unit} · click any point to inspect
+          {t("charts.limitHint", {
+            standard: meta.standard,
+            limit: meta.limit,
+            unit: meta.unit,
+          })}
         </span>
       </div>
 
@@ -275,7 +291,7 @@ export function ChartCard({
       {isInitialLoading ? (
         <ChartPlotSkeleton heightClass="h-64" />
       ) : (
-        <RefetchOverlay active={isRefetching} label="Updating chart..." className="h-64 w-full min-w-0">
+        <RefetchOverlay active={isRefetching} label={t("charts.updatingChart")} className="h-64 w-full min-w-0">
           <div className="h-64 w-full min-w-0">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart
@@ -325,7 +341,7 @@ export function ChartCard({
               strokeDasharray="5 4"
               strokeWidth={1.5}
               label={{
-                value: meta.limitLabel,
+                value: t(meta.limitLabelKey),
                 position: "insideTopRight",
                 fill: "var(--status-critical-fg)",
                 fontSize: 10,
@@ -369,13 +385,13 @@ export function ChartCard({
                       }
                     >
                       {row.pointStatus === "critical"
-                        ? `Above ${meta.standard} limit`
+                        ? t("charts.aboveLimit", { standard: meta.standard })
                         : row.pointStatus === "warning"
-                          ? "Approaching threshold"
-                          : "Within safe range"}
+                          ? t("charts.approaching")
+                          : t("charts.withinSafe")}
                     </div>
                     <div className="text-[10px] text-text-secondary">
-                      Click to pin all 3 metrics
+                      {t("charts.clickToPin")}
                     </div>
                   </div>
                 );
@@ -426,32 +442,32 @@ export function ChartCard({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-text-primary/20 bg-bg-subtle p-3 text-xs">
           <div className="flex flex-wrap items-center gap-3">
             <span className="font-semibold text-text-primary">
-              Pinned: {pinnedPoint.fullTime}
+              {t("charts.pinned", { time: pinnedPoint.fullTime })}
             </span>
             <span className="font-mono text-text-primary">
               TDS: <strong>{Math.round(pinnedPoint.tds)} ppm</strong>
             </span>
             <span className="font-mono text-text-primary">
-              Turb: <strong>{pinnedPoint.turbidity.toFixed(1)} NTU</strong>
+              {tEnum("parameter", "Turbidity")}: <strong>{pinnedPoint.turbidity.toFixed(1)} NTU</strong>
             </span>
             <span className="font-mono text-text-primary">
-              Temp: <strong>{pinnedPoint.temperature.toFixed(1)} °C</strong>
+              {tEnum("parameter", "Temp.")}: <strong>{pinnedPoint.temperature.toFixed(1)} °C</strong>
             </span>
             <StatusBadge
               status={pinnedPoint.pointStatus}
               label={
                 pinnedPoint.pointStatus === "critical"
-                  ? "Breached"
+                  ? tEnum("compliance", "Breached")
                   : pinnedPoint.pointStatus === "warning"
-                    ? "Near limit"
-                    : "Compliant"
+                    ? tEnum("compliance", "nearLimit")
+                    : tEnum("compliance", "Compliant")
               }
             />
           </div>
           <button
             type="button"
             onClick={() => setPinnedPoint(null)}
-            aria-label="Clear pinned reading"
+            aria-label={t("charts.clearPinned")}
             className="rounded p-1 text-text-secondary hover:bg-bg-surface hover:text-text-primary cursor-pointer"
           >
             <X className="h-3.5 w-3.5" aria-hidden />
@@ -462,13 +478,13 @@ export function ChartCard({
       {/* Summary statistics strip */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         {[
-          { label: "Min", value: `${minVal} ${meta.unit}` },
+          { label: t("charts.min"), value: `${minVal} ${meta.unit}` },
           {
-            label: "Average",
+            label: t("charts.average"),
             value: `${avgVal.toFixed(param === "TDS" ? 0 : 1)} ${meta.unit}`,
           },
-          { label: "Max", value: `${maxVal} ${meta.unit}` },
-          { label: "Latest", value: `${latestVal} ${meta.unit}` },
+          { label: t("charts.max"), value: `${maxVal} ${meta.unit}` },
+          { label: t("charts.latest"), value: `${latestVal} ${meta.unit}` },
         ].map((stat) => (
           <div key={stat.label} className="rounded-lg bg-bg-page px-3 py-2">
             <div className="text-[11px] text-text-secondary">{stat.label}</div>
@@ -481,7 +497,7 @@ export function ChartCard({
 
       {/* Range selector + working Custom date range */}
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Time range">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("charts.timeRangeAria")}>
           {(["24 h", "7 d", "30 d", "6 mo", "Custom"] as Range[]).map((r) => (
             <button
               key={r}
@@ -498,7 +514,7 @@ export function ChartCard({
                   : "text-text-secondary hover:bg-bg-subtle/60 hover:text-text-primary",
               ].join(" ")}
             >
-              {r}
+              {r === "Custom" ? t("charts.custom") : r}
             </button>
           ))}
         </div>
@@ -506,7 +522,7 @@ export function ChartCard({
         {range === "Custom" && (
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <label className="flex items-center gap-1 text-text-secondary">
-              From
+              {t("charts.from")}
               <input
                 type="date"
                 value={customFrom}
@@ -515,7 +531,7 @@ export function ChartCard({
               />
             </label>
             <label className="flex items-center gap-1 text-text-secondary">
-              To
+              {t("charts.to")}
               <input
                 type="date"
                 value={customTo}

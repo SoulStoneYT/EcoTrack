@@ -6,6 +6,7 @@ import {
   DownloadLakeReportButton,
   type PdfRangeOption,
 } from "@/frontend/components/domain/DownloadLakeReportButton";
+import { useI18n } from "@/i18n";
 
 export function ReportActions({
   title,
@@ -16,6 +17,7 @@ export function ReportActions({
   waterBodySlug?: string;
   defaultRange?: PdfRangeOption;
 }) {
+  const { t } = useI18n();
   const [copied, setCopied] = React.useState(false);
   const [range, setRange] = React.useState<PdfRangeOption>(defaultRange);
   const [error, setError] = React.useState<string | null>(null);
@@ -63,13 +65,13 @@ export function ReportActions({
           range={range}
           variant="primary"
           fullWidth
-          label="Download PDF"
+          label={t("common.downloadPdf")}
           onError={(msg) => setError(msg)}
         />
       ) : null}
 
       <Button variant="secondary" fullWidth onClick={() => void handleShare()}>
-        {copied ? "Link copied" : "Share report"}
+        {copied ? t("reports.linkCopied") : t("reports.shareReport")}
       </Button>
 
       {error && (

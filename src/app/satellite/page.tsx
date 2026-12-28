@@ -22,6 +22,7 @@ import {
 } from "@/frontend/components";
 import { useUserRole } from "@/frontend/context/RoleContext";
 import type { SatellitePassSummary } from "@/backend/services/satellite";
+import { useI18n, type TranslationKey } from "@/i18n";
 
 type SatLayer =
   | "NDWI"
@@ -32,42 +33,49 @@ type SatLayer =
 type SourceFilter = "all" | "iot" | "sat";
 type ZoomPreset = "tight" | "normal" | "wide" | "basin";
 
-const ZOOM_OPTIONS: { key: ZoomPreset; label: string; hint: string }[] = [
-  { key: "tight", label: "Tight", hint: "~3 km" },
-  { key: "normal", label: "Normal", hint: "~6 km" },
-  { key: "wide", label: "Wide", hint: "~13 km" },
-  { key: "basin", label: "Basin", hint: "~22 km" },
+const ZOOM_OPTIONS: { key: ZoomPreset; labelKey: TranslationKey; hint: string }[] = [
+  { key: "tight", labelKey: "satellite.zoomTight", hint: "~3 km" },
+  { key: "normal", labelKey: "satellite.zoomNormal", hint: "~6 km" },
+  { key: "wide", labelKey: "satellite.zoomWide", hint: "~13 km" },
+  { key: "basin", labelKey: "satellite.zoomBasin", hint: "~22 km" },
 ];
+
+const LAYER_LABEL_KEYS: Record<SatLayer, TranslationKey> = {
+  NDWI: "satellite.layerNdwi",
+  "NDTI (Turbidity)": "satellite.layerNdti",
+  "NDCI (Chlorophyll)": "satellite.layerNdci",
+  "True Color": "satellite.layerTrueColor",
+};
 
 const LAYER_LEGENDS: Record<
   SatLayer,
-  { label: string; minLabel: string; maxLabel: string; gradient: string; tint: string }
+  { labelKey: TranslationKey; minKey: TranslationKey; maxKey: TranslationKey; gradient: string; tint: string }
 > = {
   NDWI: {
-    label: "NDWI (Normalized Difference Water Index)",
-    minLabel: "Dry Land (-0.3)",
-    maxLabel: "Open Water (+0.6)",
+    labelKey: "satellite.legendNdwiLabel",
+    minKey: "satellite.legendNdwiMin",
+    maxKey: "satellite.legendNdwiMax",
     gradient: "from-[#E2E8F0] via-[#7DD3FC] to-[#0284C7]",
     tint: "bg-map-water/70",
   },
   "NDTI (Turbidity)": {
-    label: "NDTI (Normalized Difference Turbidity Index)",
-    minLabel: "Clear Water (-0.2)",
-    maxLabel: "High Suspended Solids (+0.5)",
+    labelKey: "satellite.legendNdtiLabel",
+    minKey: "satellite.legendNdtiMin",
+    maxKey: "satellite.legendNdtiMax",
     gradient: "from-[#38BDF8] via-[#FACC15] to-[#B45309]",
     tint: "bg-status-warning-bg",
   },
   "NDCI (Chlorophyll)": {
-    label: "NDCI (Normalized Difference Chlorophyll Index)",
-    minLabel: "Low Algae (-0.2)",
-    maxLabel: "High Chlorophyll Bloom (+0.4)",
+    labelKey: "satellite.legendNdciLabel",
+    minKey: "satellite.legendNdciMin",
+    maxKey: "satellite.legendNdciMax",
     gradient: "from-[#0EA5E9] via-[#22C55E] to-[#EAB308]",
     tint: "bg-status-good-bg",
   },
   "True Color": {
-    label: "Sentinel-2 RGB True Color Composite",
-    minLabel: "Deep Water",
-    maxLabel: "Urban / Shoreline",
+    labelKey: "satellite.legendRgbLabel",
+    minKey: "satellite.legendRgbMin",
+    maxKey: "satellite.legendRgbMax",
     gradient: "from-[#0F172A] via-[#047857] to-[#CBD5E1]",
     tint: "bg-bg-subtle",
   },
@@ -85,6 +93,7 @@ function getMetricValue(
 
 export default function SatellitePage() {
   const { role } = useUserRole();
+  const { t, tTimeLabel } = useI18n();
   const [layer, setLayer] = React.useState<SatLayer>("NDCI (Chlorophyll)");
   const [passes, setPasses] = React.useState<SatellitePassSummary[]>([]);
   const [passDateIso, setPassDateIso] = React.useState<string>("");
@@ -244,15 +253,14 @@ export default function SatellitePage() {
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div>
             <h1 className="font-display text-3xl font-bold text-text-primary">
-              Satellite Explorer
+              {t("satellite.title")}
             </h1>
             <p className="mt-1 text-base text-text-secondary">
-              Sentinel-2 surface extent, chlorophyll (NDCI), and optical water
-              indicators.
+              {t("satellite.subtitle")}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Satellite index layer">
+            <div className="flex flex-wrap gap-2" role="group" aria-label={t("satellite.layerAria")}>
               {(
                 [
                   "NDWI",
@@ -266,7 +274,7 @@ export default function SatellitePage() {
                   active={layer === l}
                   onClick={() => setLayer(l)}
                 >
-                  {l}
+                  {t(LAYER_LABEL_KEYS[l])}
                 </FilterChip>
               ))}
             </div>
@@ -281,7 +289,7 @@ export default function SatellitePage() {
                   className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`}
                   aria-hidden
                 />
-                <span>{syncing ? "Syncing..." : "Sync CDSE"}</span>
+                <span>{syncing ? t("satellite.syncing") : t("satellite.syncCdse")}</span>
               </Button>
             )}
           </div>
@@ -300,7 +308,7 @@ export default function SatellitePage() {
             <div className="space-y-4 rounded-xl border border-border-default bg-map-land p-5 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <SourceTag>Sentinel-2 · {layer}</SourceTag>
+                  <SourceTag>Sentinel-2 · {t(LAYER_LABEL_KEYS[layer])}</SourceTag>
                   {activeObs && (
                     <span className="text-sm font-semibold text-text-primary">
                       {activeObs.waterBodyName}
@@ -310,10 +318,10 @@ export default function SatellitePage() {
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-xs text-text-secondary">
                     {activeObs
-                      ? `${activeObs.acquiredLabel} · ${activeObs.cloudCoverPct}% cloud`
+                      ? `${tTimeLabel(activeObs.acquiredLabel)} · ${t("common.cloudPct", { pct: activeObs.cloudCoverPct })}`
                       : loading
-                        ? "Loading passes..."
-                        : "No passes synced yet"}
+                        ? t("satellite.loadingPasses")
+                        : t("satellite.noPasses")}
                   </span>
                 </div>
               </div>
@@ -326,11 +334,11 @@ export default function SatellitePage() {
                   <ImageLightbox
                     key={`${activeObs?.waterBodyId}-${activeObs?.acquiredDate}-${layer}-${activeImageUrl}`}
                     src={activeImageUrl}
-                    alt={`${activeObs?.waterBodyName ?? "Water body"} ${layer} Sentinel-2 overlay`}
-                    title={`${activeObs?.waterBodyName ?? "Water body"} · ${layer}`}
+                    alt={`${activeObs?.waterBodyName ?? ""} ${t(LAYER_LABEL_KEYS[layer])} Sentinel-2`}
+                    title={`${activeObs?.waterBodyName ?? ""} · ${t(LAYER_LABEL_KEYS[layer])}`}
                     caption={
                       activeObs
-                        ? `${activeObs.acquiredLabel} · ${activeObs.waterExtentHa}${
+                        ? `${tTimeLabel(activeObs.acquiredLabel)} · ${activeObs.waterExtentHa}${
                             activeMetricVal !== null
                               ? ` · ${shortLayerLabel}: ${activeMetricVal.toFixed(3)}`
                               : ""
@@ -346,7 +354,7 @@ export default function SatellitePage() {
                   />
                 </div>
               ) : loading ? (
-                <SkeletonRegion label="Loading Sentinel-2 preview">
+                <SkeletonRegion label={t("satellite.loadingPreview")}>
                   <SkeletonBlock className="aspect-[16/10] w-full rounded-lg" />
                 </SkeletonRegion>
               ) : (
@@ -355,8 +363,12 @@ export default function SatellitePage() {
                 >
                   <span className="rounded-lg bg-bg-surface/95 px-4 py-2 text-sm font-medium text-text-primary shadow-sm">
                     {activeObs
-                      ? `${activeObs.waterBodyName} · ${layer} (${activeObs.acquiredLabel}) — click Sync CDSE to fetch PNG`
-                      : "No imagery synced yet"}
+                      ? t("satellite.noImageryHint", {
+                          name: activeObs.waterBodyName,
+                          layer: t(LAYER_LABEL_KEYS[layer]),
+                          date: tTimeLabel(activeObs.acquiredLabel),
+                        })
+                      : t("satellite.noImagery")}
                   </span>
                 </div>
               )}
@@ -367,10 +379,10 @@ export default function SatellitePage() {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs text-text-secondary">
                       <span>
-                        Center: {activeObs.lat.toFixed(4)}, {activeObs.lng.toFixed(4)}
+                        {t("satellite.center")}: {activeObs.lat.toFixed(4)}, {activeObs.lng.toFixed(4)}
                       </span>
                       <span>
-                        Extent:{" "}
+                        {t("common.extent")}:{" "}
                         <strong className="text-text-primary">
                           {activeObs.waterExtentHa}
                         </strong>
@@ -390,7 +402,7 @@ export default function SatellitePage() {
                           rel="noreferrer"
                           className="inline-flex min-h-[44px] items-center gap-1 text-text-link underline underline-offset-2 md:min-h-0 md:no-underline md:hover:underline"
                         >
-                          <span>Full image</span>
+                          <span>{t("satellite.fullImage")}</span>
                           <ExternalLink className="h-3 w-3" aria-hidden />
                         </a>
                       )}
@@ -401,11 +413,11 @@ export default function SatellitePage() {
                         <button
                           type="button"
                           onClick={() => stepLake(-1)}
-                          aria-label="Prev water body"
+                          aria-label={t("satellite.prevWaterBody")}
                           className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-border-default bg-bg-surface px-3 text-xs font-medium text-text-primary transition-colors hover:bg-bg-subtle cursor-pointer md:min-h-0 md:h-8 md:px-2.5"
                         >
                           <ChevronLeft className="h-3.5 w-3.5" aria-hidden />
-                          <span>Prev</span>
+                          <span>{t("common.prev")}</span>
                         </button>
                         <span className="min-w-[44px] text-center font-mono text-xs text-text-secondary">
                           {activeIdx >= 0 ? activeIdx + 1 : 1}/{navList.length}
@@ -413,10 +425,10 @@ export default function SatellitePage() {
                         <button
                           type="button"
                           onClick={() => stepLake(1)}
-                          aria-label="Next water body"
+                          aria-label={t("satellite.nextWaterBody")}
                           className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-border-default bg-bg-surface px-3 text-xs font-medium text-text-primary transition-colors hover:bg-bg-subtle cursor-pointer md:min-h-0 md:h-8 md:px-2.5"
                         >
-                          <span>Next</span>
+                          <span>{t("common.next")}</span>
                           <ChevronRight className="h-3.5 w-3.5" aria-hidden />
                         </button>
                       </div>
@@ -426,7 +438,7 @@ export default function SatellitePage() {
                   {role === "Admin" && (
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="mr-1 text-xs font-medium text-text-secondary">
-                        Frame size:
+                        {t("satellite.frameSize")}
                       </span>
                       {ZOOM_OPTIONS.map((opt) => (
                         <button
@@ -441,14 +453,14 @@ export default function SatellitePage() {
                               : "border-border-default bg-bg-surface text-text-secondary hover:text-text-primary",
                           ].join(" ")}
                         >
-                          {opt.label}{" "}
+                          {t(opt.labelKey)}{" "}
                           <span className="opacity-70">{opt.hint}</span>
                         </button>
                       ))}
                       {resyncingOne && (
                         <span className="ml-1 inline-flex items-center gap-1 text-[11px] text-text-link">
                           <RefreshCw className="h-3 w-3 animate-spin" aria-hidden />
-                          Re-framing...
+                          {t("satellite.reframing")}
                         </span>
                       )}
                     </div>
@@ -460,7 +472,7 @@ export default function SatellitePage() {
               {passes.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <span className="mr-1 text-xs font-medium text-text-secondary">
-                    Satellite Pass:
+                    {t("satellite.satellitePass")}
                   </span>
                   {passes.map((p) => (
                     <FilterChip
@@ -473,7 +485,7 @@ export default function SatellitePage() {
                         }
                       }}
                     >
-                      {p.dateLabel}
+                      {tTimeLabel(p.dateLabel)}
                     </FilterChip>
                   ))}
                 </div>
@@ -482,15 +494,15 @@ export default function SatellitePage() {
 
             <div className="space-y-2 rounded-lg border border-border-default bg-bg-surface p-4">
               <div className="text-xs font-medium text-text-primary">
-                {legend.label}
+                {t(legend.labelKey)}
               </div>
               <div
                 className={`h-2.5 w-full rounded bg-gradient-to-r ${legend.gradient}`}
                 aria-hidden
               />
               <div className="flex justify-between font-mono text-[11px] text-text-secondary">
-                <span>{legend.minLabel}</span>
-                <span>{legend.maxLabel}</span>
+                <span>{t(legend.minKey)}</span>
+                <span>{t(legend.maxKey)}</span>
               </div>
             </div>
           </div>
@@ -501,7 +513,7 @@ export default function SatellitePage() {
             <div className="shrink-0 space-y-3 border-b border-border-default p-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-display text-sm font-semibold text-text-primary">
-                  Water Bodies
+                  {t("satellite.waterBodiesHeading")}
                 </h2>
                 <span className="font-mono text-xs text-text-secondary">
                   {filteredObservations.length} / {allObservations.length}
@@ -517,15 +529,15 @@ export default function SatellitePage() {
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search lakes..."
-                  aria-label="Search satellite water bodies"
+                  placeholder={t("satellite.searchPlaceholder")}
+                  aria-label={t("satellite.searchAria")}
                   className="h-11 w-full rounded-lg border border-border-default bg-bg-page pl-8 pr-11 text-xs text-text-primary placeholder:text-text-secondary focus:outline-none focus:ring-2 focus:ring-text-primary md:h-9 md:pr-8"
                 />
                 {search && (
                   <button
                     type="button"
                     onClick={() => setSearch("")}
-                    aria-label="Clear search"
+                    aria-label={t("common.clearSearch")}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden />
@@ -533,12 +545,12 @@ export default function SatellitePage() {
                 )}
               </div>
 
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by source type">
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("satellite.sourceFilterAria")}>
                 {(
                   [
-                    { key: "all", label: "All" },
-                    { key: "iot", label: "IoT + Sat" },
-                    { key: "sat", label: "Sat only" },
+                    { key: "all", label: t("common.all") },
+                    { key: "iot", label: t("common.iotPlusSat") },
+                    { key: "sat", label: t("common.satOnly") },
                   ] as const
                 ).map((tab) => (
                   <button
@@ -561,14 +573,14 @@ export default function SatellitePage() {
             {/* Scrollable Compact Rows */}
             <div className="min-h-0 flex-1 divide-y divide-border-default overflow-y-auto">
               {loading && allObservations.length === 0 ? (
-                <SkeletonRegion label="Loading satellite water bodies">
+                <SkeletonRegion label={t("satellite.loadingList")}>
                   {Array.from({ length: 7 }).map((_, idx) => (
                     <ListRowSkeleton key={idx} />
                   ))}
                 </SkeletonRegion>
               ) : filteredObservations.length === 0 ? (
                 <div className="p-4 text-xs text-text-secondary">
-                  No water bodies match your filter.
+                  {t("satellite.noMatches")}
                 </div>
               ) : (
                 filteredObservations.map((obs) => {
@@ -595,14 +607,14 @@ export default function SatellitePage() {
                           <WQIBadge score={obs.wqi} />
                         ) : (
                           <span className="shrink-0 rounded-full bg-bg-page px-2 py-0.5 text-[10px] font-medium text-text-secondary border border-border-default">
-                            Sat only
+                            {t("common.satOnly")}
                           </span>
                         )}
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-text-secondary">
                         <span>{obs.waterExtentHa}</span>
                         <span>·</span>
-                        <span>{obs.cloudCoverPct}% cloud</span>
+                        <span>{t("common.cloudPct", { pct: obs.cloudCoverPct })}</span>
                         {metricVal !== null && (
                           <>
                             <span>·</span>
@@ -612,7 +624,7 @@ export default function SatellitePage() {
                           </>
                         )}
                         <span>·</span>
-                        <span>{obs.acquiredLabel.replace(/\s+\d{4}$/, "")}</span>
+                        <span>{tTimeLabel(obs.acquiredLabel.replace(/\s+\d{4}$/, ""))}</span>
                       </div>
                     </button>
                   );
@@ -622,8 +634,7 @@ export default function SatellitePage() {
 
             {/* Fixed Footer Note */}
             <div className="shrink-0 border-t border-border-default bg-bg-page px-4 py-2.5 text-[11px] text-text-secondary">
-              Satellite indices are derived optical indicators, not direct TDS
-              or turbidity readings.
+              {t("satellite.disclaimer")}
             </div>
           </aside>
         </div>

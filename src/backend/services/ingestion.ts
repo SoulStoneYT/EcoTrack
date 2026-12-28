@@ -6,6 +6,7 @@ import {
   persistComplianceChecks,
 } from "@/backend/services/standards";
 import { persistRemediationPlan } from "@/backend/services/genai";
+import { notifyFollowersOnAlert } from "@/backend/services/notifications";
 
 export interface TelemetryPacket {
   node_id: string;
@@ -180,7 +181,7 @@ export async function processTelemetryBatch(
     const { data: node } = await supabase
       .from("esp32_nodes")
       .select(
-        "id, water_body_id, lat, lng, sampling_interval, active_probes, config_pending_sync, last_seen"
+        "id, water_body_id, status, lat, lng, sampling_interval, active_probes, config_pending_sync, last_seen"
       )
       .eq("id", pkt.node_id)
       .maybeSingle();
@@ -243,10 +244,27 @@ export async function processTelemetryBatch(
 
     await supabase.from("esp32_nodes").update(nodeUpdate).eq("id", node.id);
 
+    // Log a real recovery alert when an offline node comes back online
+    if (node.status === "offline") {
+      await supabase.from("alerts").insert({
+        id: `rec-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        water_body_id: node.water_body_id,
+        node_id: node.id,
+        severity: "info",
+        category: "recovery",
+        title: `${node.id} reconnected`,
+        body: isBuffered
+          ? `Node came back online and flushed buffered telemetry.`
+          : `Node resumed live telemetry transmission.`,
+        unread: false,
+        review_status: "approved",
+      });
+    }
+
     // Stage 6 & 7: Tier-1 ML (WQI + Isolation Forest) + Deterministic CPCB/WHO + Tier-2 GenAI
     const { data: wb } = await supabase
       .from("water_bodies")
-      .select("id, name, tds_max_ppm, turbidity_max_ntu, temp_max_c")
+      .select("id, name, status, tds_max_ppm, turbidity_max_ntu, temp_max_c")
       .eq("id", node.water_body_id)
       .maybeSingle();
 
@@ -344,7 +362,30 @@ export async function processTelemetryBatch(
                 }
               : {}),
           }),
+          notifyFollowersOnAlert({
+            alertId,
+            waterBodyId: wb.id,
+            waterBodyName: wb.name,
+            severity: alertSeverity,
+            title: alertTitle,
+            body: `WQI dropped to ${wqiRes.wqi}/100 (${wqiRes.category}). Telemetry from ${node.id} flagged for verification.`,
+          }),
         ]);
+      } else if (
+        nextStatus === "good" &&
+        (wb.status === "warning" || wb.status === "critical")
+      ) {
+        await supabase.from("alerts").insert({
+          id: `rec-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          water_body_id: wb.id,
+          node_id: node.id,
+          severity: "info",
+          category: "recovery",
+          title: `${wb.name} recovered to Good`,
+          body: `Latest readings returned within CPCB Class C & WHO limits (WQI ${wqiRes.wqi}/100).`,
+          unread: false,
+          review_status: "approved",
+        });
       }
     }
 

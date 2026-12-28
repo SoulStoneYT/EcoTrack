@@ -24,49 +24,59 @@ import {
   X,
 } from "lucide-react";
 import { useUserRole } from "@/frontend/context/RoleContext";
+import { LanguageSwitcher } from "@/frontend/components/ui/LanguageSwitcher";
+import { useI18n, type TranslationKey } from "@/i18n";
 
-const DESKTOP_NAV_LINKS = [
-  { href: "/", label: "Home" },
-  { href: "/explore", label: "Explore" },
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/alerts", label: "Alerts" },
-  { href: "/analytics", label: "Analytics" },
-  { href: "/directory", label: "Directory" },
+const DESKTOP_NAV_LINKS: { href: string; labelKey: TranslationKey }[] = [
+  { href: "/", labelKey: "nav.home" },
+  { href: "/explore", labelKey: "nav.explore" },
+  { href: "/dashboard", labelKey: "nav.dashboard" },
+  { href: "/alerts", labelKey: "nav.alerts" },
+  { href: "/analytics", labelKey: "nav.analytics" },
+  { href: "/directory", labelKey: "nav.directory" },
 ];
 
-const MOBILE_PRIMARY_TABS = [
-  { href: "/", label: "Home", Icon: Home },
-  { href: "/explore", label: "Explore", Icon: MapPin },
-  { href: "/dashboard", label: "Dashboard", Icon: LayoutDashboard },
-  { href: "/alerts", label: "Alerts", Icon: Bell },
+const MOBILE_PRIMARY_TABS: {
+  href: string;
+  labelKey: TranslationKey;
+  Icon: typeof Home;
+}[] = [
+  { href: "/", labelKey: "nav.home", Icon: Home },
+  { href: "/explore", labelKey: "nav.explore", Icon: MapPin },
+  { href: "/dashboard", labelKey: "nav.dashboard", Icon: LayoutDashboard },
+  { href: "/alerts", labelKey: "nav.alerts", Icon: Bell },
 ];
 
-const MORE_MENU_LINKS = [
-  { href: "/satellite", label: "Satellite", Icon: Satellite },
-  { href: "/analytics", label: "Analytics", Icon: BarChart3 },
-  { href: "/directory", label: "Directory", Icon: List },
-  { href: "/reports", label: "Reports", Icon: FileText },
-  { href: "/sensors", label: "Sensors", Icon: Cpu },
-  { href: "/report-issue", label: "Report Issue", Icon: MessageSquareWarning },
-  { href: "/methods", label: "Methods", Icon: BookOpen },
-  { href: "/settings/notifications", label: "Notification Settings", Icon: Settings },
-  { href: "/account", label: "Account", Icon: User },
+const MORE_MENU_LINKS: {
+  href: string;
+  labelKey: TranslationKey;
+  Icon: typeof Satellite;
+}[] = [
+  { href: "/satellite", labelKey: "nav.satellite", Icon: Satellite },
+  { href: "/analytics", labelKey: "nav.analytics", Icon: BarChart3 },
+  { href: "/directory", labelKey: "nav.directory", Icon: List },
+  { href: "/reports", labelKey: "nav.reports", Icon: FileText },
+  { href: "/sensors", labelKey: "nav.sensors", Icon: Cpu },
+  { href: "/report-issue", labelKey: "nav.reportIssue", Icon: MessageSquareWarning },
+  { href: "/methods", labelKey: "nav.methods", Icon: BookOpen },
+  { href: "/settings/notifications", labelKey: "nav.notificationSettings", Icon: Settings },
+  { href: "/account", labelKey: "nav.account", Icon: User },
 ];
 
-const FOOTER_EXPLORE_LINKS = [
-  { href: "/explore", label: "Explore map" },
-  { href: "/directory", label: "Water bodies" },
-  { href: "/satellite", label: "Satellite data" },
-  { href: "/analytics", label: "Analytics" },
-  { href: "/reports", label: "Reports" },
+const FOOTER_EXPLORE_LINKS: { href: string; labelKey: TranslationKey }[] = [
+  { href: "/explore", labelKey: "footer.exploreMap" },
+  { href: "/directory", labelKey: "footer.waterBodies" },
+  { href: "/satellite", labelKey: "footer.satelliteData" },
+  { href: "/analytics", labelKey: "footer.analytics" },
+  { href: "/reports", labelKey: "footer.reports" },
 ];
 
-const FOOTER_RESOURCE_LINKS = [
-  { href: "/sensors", label: "Sensor status" },
-  { href: "/report-issue", label: "Report an issue" },
-  { href: "/methods", label: "Methods & glossary" },
-  { href: "/settings/notifications", label: "Notification settings" },
-  { href: "/privacy", label: "Privacy & cookies" },
+const FOOTER_RESOURCE_LINKS: { href: string; labelKey: TranslationKey }[] = [
+  { href: "/sensors", labelKey: "footer.sensorStatus" },
+  { href: "/report-issue", labelKey: "footer.reportAnIssue" },
+  { href: "/methods", labelKey: "footer.methodsGlossary" },
+  { href: "/settings/notifications", labelKey: "footer.notificationSettings" },
+  { href: "/privacy", labelKey: "footer.privacyCookies" },
 ];
 
 const DARK_FOCUS =
@@ -114,6 +124,7 @@ function getServerThemeSnapshot() {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { role, profile, loading } = useUserRole();
+  const { t, tEnum } = useI18n();
   const [morePath, setMorePath] = React.useState<string | null>(null);
   const moreOpen = morePath === pathname;
   const setMoreOpen = React.useCallback(
@@ -161,7 +172,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return isNavActive(pathname, item.href);
   });
 
-  const accountLabel = !loading && !profile ? "Sign in" : "Account";
+  const accountLabel =
+    !loading && !profile ? t("common.signIn") : t("nav.account");
+  const roleLabel = tEnum("role", role);
 
   return (
     <div className="flex min-h-screen flex-col bg-bg-page text-text-primary">
@@ -176,13 +189,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="h-6 w-6 shrink-0 rounded-full bg-brand-accent"
               aria-hidden
             />
-            <span className="truncate">EcoTrack</span>
+            <span className="truncate">{t("common.brandName")}</span>
           </Link>
 
           {/* Tablet + Desktop Navigation */}
           <nav
-            aria-label="Primary"
-            className="hidden md:flex items-center gap-3.5 text-sm font-medium lg:gap-6"
+            aria-label={t("nav.primaryAria")}
+            className="hidden md:flex items-center gap-3 text-sm font-medium lg:gap-5"
           >
             {DESKTOP_NAV_LINKS.map((link) => {
               const active = isNavActive(pathname, link.href);
@@ -192,24 +205,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href={link.href}
                   aria-current={active ? "page" : undefined}
                   className={[
-                    "shrink-0 transition-colors",
+                    "shrink-0 whitespace-nowrap transition-colors",
                     DARK_FOCUS,
                     active
                       ? "text-white underline decoration-brand-accent decoration-2 underline-offset-8"
                       : "text-slate-300 hover:text-white",
                   ].join(" ")}
                 >
-                  {link.label}
+                  {t(link.labelKey)}
                 </Link>
               );
             })}
           </nav>
 
-          <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2.5">
+            <div className="hidden sm:block">
+              <LanguageSwitcher variant="header" />
+            </div>
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+              aria-label={dark ? t("nav.switchToLight") : t("nav.switchToDark")}
               className={`inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white transition-colors cursor-pointer ${DARK_FOCUS}`}
             >
               {dark ? (
@@ -219,15 +235,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </button>
             <span
-              className="rounded bg-white/15 px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.5px] text-white"
-              aria-label={`Current role: ${role}`}
+              className="hidden sm:inline-flex rounded bg-white/15 px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.5px] text-white whitespace-nowrap"
+              aria-label={t("nav.currentRole", { role: roleLabel })}
             >
-              {role}
+              {roleLabel}
             </span>
             <Link
               href="/account"
               aria-current={isNavActive(pathname, "/account") ? "page" : undefined}
-              className={`inline-flex min-h-[40px] items-center text-sm font-medium text-slate-200 hover:text-white transition-colors ${DARK_FOCUS}`}
+              className={`inline-flex min-h-[40px] items-center whitespace-nowrap text-sm font-medium text-slate-200 hover:text-white transition-colors ${DARK_FOCUS}`}
             >
               {accountLabel}
             </Link>
@@ -247,20 +263,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <footer className="border-t border-white/10 bg-bg-chrome pb-[calc(5.5rem+env(safe-area-inset-bottom))] text-text-on-chrome md:pb-8">
         <div className="mx-auto max-w-[1280px] space-y-6 px-4 py-8 md:px-6 xl:px-20">
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr]">
-            <div className="space-y-2">
+            <div className="space-y-3">
               <p className="font-display text-base font-bold text-white">
-                EcoTrack
+                {t("common.brandName")}
               </p>
               <p className="max-w-sm text-xs leading-relaxed text-slate-300">
-                Data sources: IoT sensors and Sentinel-2 satellite imagery.
-                Readings are monitoring information, not a certification that
-                water is safe.
+                {t("footer.description")}
               </p>
+              <div className="pt-1 sm:hidden">
+                <LanguageSwitcher variant="header" />
+              </div>
             </div>
 
-            <nav aria-label="Footer explore links" className="space-y-2">
+            <nav aria-label={t("footer.exploreAria")} className="space-y-2">
               <h2 className="text-xs font-semibold uppercase tracking-[0.5px] text-slate-300">
-                Explore
+                {t("footer.exploreHeading")}
               </h2>
               <ul className="space-y-1 text-sm">
                 {FOOTER_EXPLORE_LINKS.map((link) => (
@@ -269,16 +286,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       href={link.href}
                       className={`inline-flex min-h-[44px] items-center text-slate-200 hover:text-white hover:underline md:min-h-0 md:py-1 ${DARK_FOCUS}`}
                     >
-                      {link.label}
+                      {t(link.labelKey)}
                     </Link>
                   </li>
                 ))}
               </ul>
             </nav>
 
-            <nav aria-label="Footer resources and actions" className="space-y-2">
+            <nav aria-label={t("footer.resourcesAria")} className="space-y-2">
               <h2 className="text-xs font-semibold uppercase tracking-[0.5px] text-slate-300">
-                Resources &amp; Action
+                {t("footer.resourcesHeading")}
               </h2>
               <ul className="space-y-1 text-sm">
                 {FOOTER_RESOURCE_LINKS.map((link) => (
@@ -287,7 +304,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       href={link.href}
                       className={`inline-flex min-h-[44px] items-center text-slate-200 hover:text-white hover:underline md:min-h-0 md:py-1 ${DARK_FOCUS}`}
                     >
-                      {link.label}
+                      {t(link.labelKey)}
                     </Link>
                   </li>
                 ))}
@@ -299,10 +316,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Bottom Navigation (64px + safe-area fixed) */}
       <nav
-        aria-label="Mobile bottom navigation"
+        aria-label={t("nav.mobileBottomAria")}
         className="fixed inset-x-0 bottom-0 z-40 grid min-h-16 grid-cols-5 border-t border-border-default bg-bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        {MOBILE_PRIMARY_TABS.map(({ href, label, Icon }) => {
+        {MOBILE_PRIMARY_TABS.map(({ href, labelKey, Icon }) => {
           const active = isNavActive(pathname, href);
           return (
             <Link
@@ -315,7 +332,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               ].join(" ")}
             >
               <Icon className="h-5 w-5" aria-hidden />
-              <span>{label}</span>
+              <span className="truncate max-w-full px-1">{t(labelKey)}</span>
             </Link>
           );
         })}
@@ -324,7 +341,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Dialog.Trigger asChild>
             <button
               type="button"
-              aria-label="More navigation links"
+              aria-label={t("nav.moreNavLabel")}
               aria-expanded={moreOpen}
               className={[
                 "flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors cursor-pointer",
@@ -334,7 +351,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               ].join(" ")}
             >
               <Menu className="h-5 w-5" aria-hidden />
-              <span>More</span>
+              <span>{t("nav.more")}</span>
             </button>
           </Dialog.Trigger>
           <Dialog.Portal>
@@ -342,21 +359,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto rounded-t-2xl border-t border-border-default bg-bg-surface p-4 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-lg md:hidden">
               <div className="mb-3 flex items-center justify-between gap-2 px-1">
                 <Dialog.Title className="font-display text-lg font-semibold text-text-primary">
-                  More pages
+                  {t("nav.morePages")}
                 </Dialog.Title>
                 <Dialog.Close asChild>
                   <button
                     type="button"
-                    aria-label="Close navigation menu"
+                    aria-label={t("nav.closeNavMenu")}
                     className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-text-secondary hover:bg-bg-subtle hover:text-text-primary cursor-pointer"
                   >
                     <X className="h-5 w-5" aria-hidden />
                   </button>
                 </Dialog.Close>
               </div>
-              <nav aria-label="More navigation">
+              <div className="mb-3 space-y-1.5 px-1">
+                <div className="text-xs font-medium text-text-secondary">
+                  {t("common.language")}
+                </div>
+                <LanguageSwitcher variant="surface" />
+              </div>
+              <nav aria-label={t("nav.moreNavAria")}>
                 <ul className="divide-y divide-border-default">
-                  {MORE_MENU_LINKS.map(({ href, label, Icon }) => {
+                  {MORE_MENU_LINKS.map(({ href, labelKey, Icon }) => {
                     const active =
                       href === "/settings/notifications"
                         ? pathname.startsWith("/settings/notifications")
@@ -375,7 +398,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           ].join(" ")}
                         >
                           <Icon className="h-5 w-5 shrink-0" aria-hidden />
-                          <span>{label}</span>
+                          <span>{t(labelKey)}</span>
                         </Link>
                       </li>
                     );

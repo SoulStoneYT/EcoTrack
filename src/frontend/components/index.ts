@@ -1,6 +1,7 @@
 export * from "./ui/Button";
 export * from "./ui/StatusBadge";
 export * from "./ui/Chips";
+export * from "./ui/LanguageSwitcher";
 export * from "./ui/Inputs";
 export * from "./ui/ImageLightbox";
 export * from "./ui/PasswordField";

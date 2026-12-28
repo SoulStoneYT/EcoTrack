@@ -12,10 +12,12 @@ import {
   FormField,
   SkeletonBlock,
 } from "@/frontend/components";
+import { useI18n } from "@/i18n";
 
 const RESEND_COOLDOWN_SEC = 60;
 
 function ForgotPasswordContent() {
+  const { t } = useI18n();
   const searchParams = useSearchParams();
   const expiredLink = searchParams.get("error") === "expired";
 
@@ -24,9 +26,7 @@ function ForgotPasswordContent() {
   const [sentEmail, setSentEmail] = React.useState<string | null>(null);
   const [cooldown, setCooldown] = React.useState(0);
   const [error, setError] = React.useState<string | null>(
-    expiredLink
-      ? "That password reset link has expired or was already used. Request a new one below."
-      : null
+    expiredLink ? t("auth.forgotExpired") : null
   );
 
   React.useEffect(() => {
@@ -51,7 +51,7 @@ function ForgotPasswordContent() {
       });
 
       if (err && (err.status === 429 || err.message.toLowerCase().includes("rate limit"))) {
-        setError("Too many reset requests. Please wait a minute and try again.");
+        setError(t("auth.forgotRateLimit"));
         return;
       }
 
@@ -59,7 +59,7 @@ function ForgotPasswordContent() {
       setSentEmail(cleanEmail);
       setCooldown(RESEND_COOLDOWN_SEC);
     } catch {
-      setError("Could not reach the authentication service. Please try again.");
+      setError(t("auth.forgotAuthError"));
     } finally {
       setSubmitting(false);
     }
@@ -77,7 +77,7 @@ function ForgotPasswordContent() {
         className="inline-flex items-center gap-1.5 text-sm font-medium text-text-link hover:underline"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden />
-        <span>Back to sign in</span>
+        <span>{t("account.backToSignIn")}</span>
       </Link>
 
       {sentEmail ? (
@@ -88,12 +88,10 @@ function ForgotPasswordContent() {
 
           <div className="space-y-1.5">
             <h1 className="font-display text-2xl font-bold text-text-primary">
-              Check your email
+              {t("account.checkEmailTitle")}
             </h1>
             <p className="text-sm leading-relaxed text-text-secondary">
-              If an account exists for{" "}
-              <strong className="text-text-primary">{sentEmail}</strong>, we
-              sent a password reset link. It expires shortly for your security.
+              {t("auth.resetCheckEmail", { email: sentEmail })}
             </p>
           </div>
 
@@ -111,10 +109,10 @@ function ForgotPasswordContent() {
               onClick={() => void sendResetEmail(sentEmail)}
             >
               {submitting
-                ? "Sending..."
+                ? t("common.sending")
                 : cooldown > 0
-                  ? `Resend link (${cooldown}s)`
-                  : "Resend reset link"}
+                  ? t("auth.resendResetCooldown", { seconds: cooldown })
+                  : t("auth.resendResetLink")}
             </Button>
             <Button
               type="button"
@@ -124,7 +122,7 @@ function ForgotPasswordContent() {
                 setError(null);
               }}
             >
-              Use another email
+              {t("auth.useAnotherEmail")}
             </Button>
           </div>
         </div>
@@ -132,11 +130,10 @@ function ForgotPasswordContent() {
         <div className="rounded-xl border border-border-default bg-bg-surface p-6 shadow-md space-y-5 md:p-8">
           <div>
             <h1 className="font-display text-2xl font-bold text-text-primary md:text-3xl">
-              Reset your password
+              {t("auth.forgotTitle")}
             </h1>
             <p className="mt-1.5 text-sm text-text-secondary">
-              Enter your EcoTrack email address and we&apos;ll send you a secure
-              link to choose a new password.
+              {t("auth.forgotSubtitle")}
             </p>
           </div>
 
@@ -149,7 +146,7 @@ function ForgotPasswordContent() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <FormField
               id="forgot-email"
-              label="Email address"
+              label={t("account.emailLabel")}
               type="email"
               autoComplete="email"
               value={email}
@@ -158,7 +155,7 @@ function ForgotPasswordContent() {
               required
             />
             <Button type="submit" variant="primary" fullWidth disabled={submitting}>
-              {submitting ? "Sending reset link..." : "Send reset link"}
+              {submitting ? t("auth.sendingResetLink") : t("auth.sendResetLink")}
             </Button>
           </form>
         </div>

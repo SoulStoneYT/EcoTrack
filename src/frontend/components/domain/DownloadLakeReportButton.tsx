@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Download, Loader2 } from "lucide-react";
 import { Button } from "@/frontend/components/ui/Button";
+import { useI18n } from "@/i18n";
 
 export type PdfRangeOption = "7d" | "30d" | "90d" | "6mo";
 
@@ -24,13 +25,14 @@ export interface DownloadLakeReportButtonProps {
 export function DownloadLakeReportButton({
   slug,
   range = "30d",
-  label = "Download PDF Report",
+  label,
   variant = "secondary",
   size = "md",
   fullWidth = false,
   className = "",
   onError,
 }: DownloadLakeReportButtonProps) {
+  const { t } = useI18n();
   const [loading, setLoading] = React.useState(false);
 
   const handleDownload = async () => {
@@ -40,7 +42,7 @@ export function DownloadLakeReportButton({
         `/api/reports/generate?slug=${encodeURIComponent(slug)}&range=${encodeURIComponent(range)}`
       );
       if (!res.ok) {
-        let message = "Failed to generate PDF report.";
+        let message = t("reports.pdfFailed");
         try {
           const err = (await res.json()) as { error?: string };
           if (err.error) message = err.error;
@@ -65,7 +67,7 @@ export function DownloadLakeReportButton({
       a.remove();
       URL.revokeObjectURL(url);
     } catch {
-      onError?.("Network error while generating report.");
+      onError?.(t("reports.pdfNetworkError"));
     } finally {
       setLoading(false);
     }
@@ -86,7 +88,7 @@ export function DownloadLakeReportButton({
       ) : (
         <Download className="h-4 w-4" aria-hidden />
       )}
-      <span>{loading ? "Generating PDF..." : label}</span>
+      <span>{loading ? t("common.generatingPdf") : (label ?? t("common.downloadPdfReport"))}</span>
     </Button>
   );
 }

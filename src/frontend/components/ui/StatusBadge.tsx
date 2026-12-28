@@ -1,3 +1,5 @@
+"use client";
+
 import * as React from "react";
 import {
   CheckCircle2,
@@ -8,6 +10,7 @@ import {
   Info,
 } from "lucide-react";
 import type { WaterStatus } from "@/frontend/data/mock-ecotrack";
+import { useI18n } from "@/i18n";
 
 export interface StatusBadgeProps {
   status: WaterStatus;
@@ -17,42 +20,37 @@ export interface StatusBadgeProps {
 
 const STATUS_CONFIG: Record<
   WaterStatus,
-  { defaultLabel: string; classes: string; Icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }> }
+  { classes: string; Icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }> }
 > = {
   good: {
-    defaultLabel: "Good",
     classes: "bg-status-good-bg text-status-good-fg",
     Icon: CheckCircle2,
   },
   warning: {
-    defaultLabel: "Warning",
     classes: "bg-status-warning-bg text-status-warning-fg",
     Icon: AlertTriangle,
   },
   critical: {
-    defaultLabel: "Critical",
     classes: "bg-status-critical-bg text-status-critical-fg",
     Icon: AlertOctagon,
   },
   nodata: {
-    defaultLabel: "Insufficient data",
     classes: "bg-status-nodata-bg text-status-nodata-fg",
     Icon: CircleDashed,
   },
   offline: {
-    defaultLabel: "Offline",
     classes: "bg-status-nodata-bg text-status-nodata-fg border border-border-default",
     Icon: WifiOff,
   },
   info: {
-    defaultLabel: "Info",
     classes: "bg-status-info-bg text-status-info-fg",
     Icon: Info,
   },
 };
 
 export function StatusBadge({ status, label, className = "" }: StatusBadgeProps) {
-  const { defaultLabel, classes, Icon } = STATUS_CONFIG[status];
+  const { tEnum } = useI18n();
+  const { classes, Icon } = STATUS_CONFIG[status];
   return (
     <span
       className={[
@@ -64,7 +62,7 @@ export function StatusBadge({ status, label, className = "" }: StatusBadgeProps)
         .join(" ")}
     >
       <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-      <span>{label ?? defaultLabel}</span>
+      <span>{label ?? tEnum("status", status)}</span>
     </span>
   );
 }

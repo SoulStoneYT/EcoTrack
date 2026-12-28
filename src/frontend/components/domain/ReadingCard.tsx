@@ -1,11 +1,15 @@
+"use client";
+
 import * as React from "react";
 import type { WaterReading } from "@/frontend/data/mock-ecotrack";
+import { useI18n } from "@/i18n";
 
 export function ReadingCard({ reading }: { reading: WaterReading }) {
+  const { tEnum, tTimeLabel } = useI18n();
   return (
     <div className="rounded-lg border border-border-default bg-bg-surface p-4">
       <div className="text-xs font-medium text-text-secondary">
-        {reading.parameter}
+        {tEnum("parameter", reading.parameter)}
       </div>
       <div className="mt-1 flex items-baseline gap-1.5">
         <span className="font-mono text-[28px] font-bold leading-[1.2] text-text-primary">
@@ -14,7 +18,7 @@ export function ReadingCard({ reading }: { reading: WaterReading }) {
         <span className="text-sm text-text-secondary">{reading.unit}</span>
       </div>
       <div className="mt-2 text-xs text-text-secondary">
-        {reading.updatedAt}
+        {tTimeLabel(reading.updatedAt)}
       </div>
       <div
         className={`mt-1 text-xs font-medium ${
@@ -23,7 +27,7 @@ export function ReadingCard({ reading }: { reading: WaterReading }) {
             : "text-status-warning-fg"
         }`}
       >
-        {reading.calibrationStatus}
+        {tEnum("calibration", reading.calibrationStatus)}
       </div>
     </div>
   );

@@ -6,6 +6,7 @@ import {
   DownloadLakeReportButton,
   type PdfRangeOption,
 } from "@/frontend/components/domain/DownloadLakeReportButton";
+import { useI18n } from "@/i18n";
 
 export interface ReportLakeOption {
   slug: string;
@@ -23,6 +24,7 @@ export function ReportGeneratorCard({
 }: {
   waterBodies: ReportLakeOption[];
 }) {
+  const { t } = useI18n();
   const [slug, setSlug] = React.useState(waterBodies[0]?.slug ?? "");
   const [range, setRange] = React.useState<PdfRangeOption>("30d");
   const [error, setError] = React.useState<string | null>(null);
@@ -37,12 +39,10 @@ export function ReportGeneratorCard({
         </div>
         <div className="min-w-0">
           <h2 className="font-display text-lg font-semibold text-text-primary">
-            Generate On-Demand Lake Report (PDF)
+            {t("reports.generatorTitle")}
           </h2>
           <p className="text-sm text-text-secondary">
-            Download a standalone PDF with AI executive summary, WQI score,
-            vector sensor charts, CPCB/WHO compliance table, Sentinel-2 optical
-            indices, alerts, and readings log for any lake.
+            {t("reports.generatorSubtitle")}
           </p>
         </div>
       </div>
@@ -50,7 +50,7 @@ export function ReportGeneratorCard({
       <div className="grid gap-3 sm:grid-cols-[1fr_180px_auto] sm:items-end">
         <label className="block space-y-1.5">
           <span className="text-xs font-medium uppercase tracking-[0.5px] text-text-secondary">
-            Water Body
+            {t("reports.waterBodyLabel")}
           </span>
           <select
             value={slug}
@@ -70,7 +70,7 @@ export function ReportGeneratorCard({
 
         <label className="block space-y-1.5">
           <span className="text-xs font-medium uppercase tracking-[0.5px] text-text-secondary">
-            Time Range
+            {t("reports.timeRangeLabel")}
           </span>
           <select
             value={range}
@@ -80,10 +80,10 @@ export function ReportGeneratorCard({
             }}
             className="h-[42px] w-full rounded-lg border border-border-default bg-bg-page px-3 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-text-primary"
           >
-            <option value="7d">Last 7 days</option>
-            <option value="30d">Last 30 days</option>
-            <option value="90d">Last 90 days</option>
-            <option value="6mo">Last 6 months</option>
+            <option value="7d">{t("reports.range7d")}</option>
+            <option value="30d">{t("reports.range30d")}</option>
+            <option value="90d">{t("reports.range90d")}</option>
+            <option value="6mo">{t("reports.range6mo")}</option>
           </select>
         </label>
 
@@ -91,7 +91,7 @@ export function ReportGeneratorCard({
           slug={slug}
           range={range}
           variant="primary"
-          label="Download PDF"
+          label={t("common.downloadPdf")}
           onError={(msg) => setError(msg)}
         />
       </div>

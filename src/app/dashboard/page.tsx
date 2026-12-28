@@ -13,6 +13,7 @@ import {
   SkeletonRegion,
 } from "@/frontend/components";
 import { useUserRole } from "@/frontend/context/RoleContext";
+import { useI18n } from "@/i18n";
 import type {
   AlertItem,
   ReportSummary,
@@ -21,6 +22,7 @@ import type {
 
 export default function DashboardPage() {
   const { profile } = useUserRole();
+  const { t } = useI18n();
   const [waterBodies, setWaterBodies] = React.useState<WaterBody[]>([]);
   const [followedIds, setFollowedIds] = React.useState<string[]>([]);
   const [alerts, setAlerts] = React.useState<AlertItem[]>([]);
@@ -72,25 +74,25 @@ export default function DashboardPage() {
           <div className="min-w-0 space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <h1 className="font-display text-3xl font-bold text-text-primary">
-                My Dashboard
+                {t("dashboard.title")}
               </h1>
               <Link
                 href="/explore"
                 className="inline-flex h-[42px] items-center justify-center rounded-lg border border-text-primary px-5 text-sm font-medium text-text-primary hover:bg-text-primary/5 transition-colors"
               >
-                + Add lake
+                {t("dashboard.addLake")}
               </Link>
             </div>
 
             <section className="space-y-4">
               <h2 className="font-display text-xl font-semibold text-text-primary">
                 {followedIds.length > 0
-                  ? "Followed water bodies"
-                  : "Featured water bodies (follow lakes to personalize)"}
+                  ? t("dashboard.followedTitle")
+                  : t("dashboard.featuredTitle")}
               </h2>
               {loading ? (
                 <SkeletonRegion
-                  label="Loading dashboard water bodies"
+                  label={t("dashboard.loadingWaterBodies")}
                   className="grid gap-6 sm:grid-cols-2"
                 >
                   <LakeCardSkeleton variant="elevated" />
@@ -112,7 +114,7 @@ export default function DashboardPage() {
             {loading ? (
               <section className="space-y-4">
                 <h2 className="font-display text-xl font-semibold text-text-primary">
-                  Saved reports
+                  {t("dashboard.savedReports")}
                 </h2>
                 <ReportCardSkeleton />
               </section>
@@ -120,7 +122,7 @@ export default function DashboardPage() {
               reports[0] && (
                 <section className="space-y-4">
                   <h2 className="font-display text-xl font-semibold text-text-primary">
-                    Saved reports
+                    {t("dashboard.savedReports")}
                   </h2>
                   <ReportCard report={reports[0]} />
                 </section>
@@ -131,16 +133,16 @@ export default function DashboardPage() {
           <aside className="min-w-0 h-fit rounded-lg border border-border-default bg-bg-surface p-6 space-y-4">
             <div>
               <h2 className="font-display text-2xl font-semibold text-text-primary">
-                My Alerts
+                {t("dashboard.myAlerts")}
               </h2>
               <p className="mt-1 text-sm text-text-secondary">
-                Threshold, sudden-change &amp; recovery alerts
+                {t("dashboard.alertsSubtitle")}
               </p>
             </div>
 
             <div className="space-y-3">
               {loading ? (
-                <SkeletonRegion label="Loading alerts" className="space-y-3">
+                <SkeletonRegion label={t("dashboard.loadingAlerts")} className="space-y-3">
                   <AlertCardSkeleton />
                   <AlertCardSkeleton />
                 </SkeletonRegion>
@@ -150,7 +152,7 @@ export default function DashboardPage() {
                     <AlertCard key={alert.id} alert={alert} />
                   ))}
                   {alerts.length === 0 && (
-                    <p className="text-sm text-text-secondary">No active alerts.</p>
+                    <p className="text-sm text-text-secondary">{t("dashboard.noActiveAlerts")}</p>
                   )}
                 </>
               )}
@@ -160,7 +162,7 @@ export default function DashboardPage() {
               href="/settings/notifications"
               className="inline-flex h-[42px] w-full items-center justify-center rounded-lg border border-text-primary px-5 text-sm font-medium text-text-primary hover:bg-text-primary/5 transition-colors"
             >
-              Notification settings
+              {t("dashboard.notificationSettings")}
             </Link>
           </aside>
         </div>

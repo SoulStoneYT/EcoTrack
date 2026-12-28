@@ -1,18 +1,22 @@
+"use client";
+
 import * as React from "react";
 import type { ComplianceCheck } from "@/frontend/data/mock-ecotrack";
 import { StatusBadge } from "@/frontend/components/ui/StatusBadge";
+import { useI18n } from "@/i18n";
 
 export function StandardsComplianceCard({
   checks,
-  title = "Standards Compliance (CPCB / WHO)",
+  title,
 }: {
   checks: ComplianceCheck[];
   title?: string;
 }) {
+  const { t, tEnum } = useI18n();
   return (
     <section className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-4">
       <h3 className="font-display text-base font-medium text-text-primary">
-        {title}
+        {title ?? t("cards.complianceTitle")}
       </h3>
 
       <div className="overflow-x-auto">
@@ -20,16 +24,16 @@ export function StandardsComplianceCard({
           <thead>
             <tr className="border-b border-border-default bg-bg-subtle text-xs font-medium uppercase tracking-[0.5px] text-text-secondary">
               <th scope="col" className="px-3 py-2">
-                Parameter
+                {t("cards.colParameter")}
               </th>
               <th scope="col" className="px-3 py-2">
-                Measured
+                {t("cards.colMeasured")}
               </th>
               <th scope="col" className="px-3 py-2">
-                CPCB / WHO Limit
+                {t("cards.colLimit")}
               </th>
               <th scope="col" className="px-3 py-2">
-                Status
+                {t("cards.colStatus")}
               </th>
             </tr>
           </thead>
@@ -37,7 +41,7 @@ export function StandardsComplianceCard({
             {checks.map((row) => (
               <tr key={row.parameter}>
                 <td className="px-3 py-2.5 font-medium text-text-primary">
-                  {row.parameter}
+                  {tEnum("parameter", row.parameter)}
                 </td>
                 <td className="px-3 py-2.5 font-mono text-xs text-text-primary">
                   {row.measured}
@@ -48,7 +52,7 @@ export function StandardsComplianceCard({
                 <td className="px-3 py-2.5">
                   <StatusBadge
                     status={row.status === "Breached" ? "critical" : "good"}
-                    label={row.status}
+                    label={tEnum("compliance", row.status)}
                   />
                 </td>
               </tr>

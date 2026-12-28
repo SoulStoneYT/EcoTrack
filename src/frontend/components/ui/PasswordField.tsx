@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Eye, EyeOff } from "lucide-react";
+import { useI18n } from "@/i18n";
 
 export interface PasswordFieldProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> {
@@ -36,6 +37,7 @@ export const PasswordField = React.forwardRef<HTMLInputElement, PasswordFieldPro
     },
     ref
   ) => {
+    const { t } = useI18n();
     const [visible, setVisible] = React.useState(false);
     const [capsLockOn, setCapsLockOn] = React.useState(false);
 
@@ -94,7 +96,7 @@ export const PasswordField = React.forwardRef<HTMLInputElement, PasswordFieldPro
           <button
             type="button"
             onClick={() => setVisible((prev) => !prev)}
-            aria-label={visible ? "Hide password" : "Show password"}
+            aria-label={visible ? t("account.hidePassword") : t("account.showPassword")}
             aria-pressed={visible}
             disabled={props.disabled}
             className="absolute right-0 inline-flex h-11 w-11 items-center justify-center rounded-md text-text-secondary hover:bg-bg-subtle hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer md:right-1.5 md:h-8 md:w-8"
@@ -113,7 +115,7 @@ export const PasswordField = React.forwardRef<HTMLInputElement, PasswordFieldPro
             role="status"
             className="mt-1 text-xs font-medium text-status-warning-fg"
           >
-            Caps Lock is on
+            {t("account.capsLockOn")}
           </p>
         )}
 

@@ -16,10 +16,12 @@ import {
   StatusBadge,
 } from "@/frontend/components";
 import type { WaterBody } from "@/frontend/data/mock-ecotrack";
+import { useI18n } from "@/i18n";
 
 type SourceFilter = "all" | "IoT + Satellite" | "Satellite only";
 
 function DirectoryContent() {
+  const { t, tEnum, tTimeLabel } = useI18n();
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get("q") ?? "";
   const rawSource = searchParams.get("source");
@@ -78,11 +80,10 @@ function DirectoryContent() {
       <div className="mx-auto max-w-[1280px] space-y-6 px-4 py-8 md:px-6 xl:px-20">
         <div>
           <h1 className="font-display text-3xl font-bold text-text-primary">
-            Water Bodies Directory
+            {t("directory.title")}
           </h1>
           <p className="mt-1 text-base text-text-secondary">
-            Browse all monitored lakes, rivers, ponds &amp; reservoirs in
-            Maharashtra.
+            {t("directory.subtitle")}
           </p>
         </div>
 
@@ -92,14 +93,14 @@ function DirectoryContent() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onClear={() => setQuery("")}
-              placeholder="Search a water body"
-              aria-label="Search a water body"
+              placeholder={t("common.searchWaterBody")}
+              aria-label={t("common.searchWaterBody")}
             />
           </div>
           <div
             className="flex flex-wrap gap-2"
             role="group"
-            aria-label="Filter by data source"
+            aria-label={t("directory.filterAria")}
           >
             {(["all", "IoT + Satellite", "Satellite only"] as const).map(
               (f) => (
@@ -108,7 +109,7 @@ function DirectoryContent() {
                   active={sourceFilter === f}
                   onClick={() => setSourceFilter(f)}
                 >
-                  {f === "all" ? "All" : f}
+                  {f === "all" ? t("common.all") : tEnum("source", f)}
                 </FilterChip>
               )
             )}
@@ -118,7 +119,7 @@ function DirectoryContent() {
         {loading ? (
           <>
             <SkeletonRegion
-              label="Loading water bodies directory"
+              label={t("directory.loading")}
               className="rounded-lg border border-border-default bg-bg-surface md:hidden"
             >
               {Array.from({ length: 6 }).map((_, idx) => (
@@ -129,7 +130,7 @@ function DirectoryContent() {
               <DataTableSkeleton
                 columns={5}
                 rows={8}
-                label="Loading water bodies directory"
+                label={t("directory.loading")}
               />
             </div>
           </>
@@ -140,7 +141,7 @@ function DirectoryContent() {
                 <Link key={wb.id} href={`/water-bodies/${wb.slug}`}>
                   <ListRow
                     title={wb.name}
-                    description={`${wb.location} · ${wb.sourceType} · ${wb.updatedAt}`}
+                    description={`${wb.location} · ${tEnum("source", wb.sourceType)} · ${tTimeLabel(wb.updatedAt)}`}
                     trailing={<StatusBadge status={wb.status} />}
                   />
                 </Link>
@@ -149,13 +150,13 @@ function DirectoryContent() {
 
             <div className="hidden md:block">
               <DataTable<WaterBody>
-                caption="Water bodies directory"
+                caption={t("directory.caption")}
                 rows={filtered}
                 rowKey={(wb) => wb.id}
                 columns={[
                   {
                     key: "name",
-                    header: "Water Body",
+                    header: t("directory.colWaterBody"),
                     render: (wb) => (
                       <Link
                         href={`/water-bodies/${wb.slug}`}
@@ -167,34 +168,34 @@ function DirectoryContent() {
                   },
                   {
                     key: "location",
-                    header: "Location",
+                    header: t("directory.colLocation"),
                     render: (wb) => (
                       <span className="text-text-secondary">{wb.location}</span>
                     ),
                   },
                   {
                     key: "status",
-                    header: "Status",
+                    header: t("directory.colStatus"),
                     render: (wb) => <StatusBadge status={wb.status} />,
                   },
                   {
                     key: "source",
-                    header: "Source",
+                    header: t("directory.colSource"),
                     render: (wb) => <SourceTag>{wb.sourceType}</SourceTag>,
                   },
                   {
                     key: "latest",
-                    header: "Latest Readings",
+                    header: t("directory.colLatest"),
                     render: (wb) =>
                       wb.readings.length > 0 ? (
                         <span className="font-mono text-xs text-text-primary">
                           {wb.readings[0].value} {wb.readings[0].unit} ·{" "}
                           {wb.readings[1]?.value} {wb.readings[1]?.unit} ·{" "}
-                          {wb.updatedAt}
+                          {tTimeLabel(wb.updatedAt)}
                         </span>
                       ) : (
                         <span className="font-mono text-xs text-text-secondary">
-                          {wb.satellite.waterExtentHa} · {wb.updatedAt}
+                          {wb.satellite.waterExtentHa} · {tTimeLabel(wb.updatedAt)}
                         </span>
                       ),
                   },

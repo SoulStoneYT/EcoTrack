@@ -16,9 +16,11 @@ import {
 } from "@/frontend/components";
 import { useUserRole } from "@/frontend/context/RoleContext";
 import type { WaterBody } from "@/frontend/data/mock-ecotrack";
+import { useI18n } from "@/i18n";
 
 export default function NotificationSettingsPage() {
   const { profile, loading: authLoading } = useUserRole();
+  const { t } = useI18n();
   const [waterBodies, setWaterBodies] = React.useState<WaterBody[]>([]);
   const [followedIds, setFollowedIds] = React.useState<Set<string>>(new Set());
 
@@ -123,12 +125,12 @@ export default function NotificationSettingsPage() {
       });
       if (!res.ok) {
         const body = (await res.json()) as { error?: string };
-        setError(body.error ?? "Failed to save preferences.");
+        setError(body.error ?? t("notifications.errSave"));
         return;
       }
-      setSavedMsg("Preferences saved to your account.");
+      setSavedMsg(t("notifications.savedMsg"));
     } catch {
-      setError("Network error while saving preferences.");
+      setError(t("notifications.errNetwork"));
     } finally {
       setSaving(false);
     }
@@ -139,19 +141,19 @@ export default function NotificationSettingsPage() {
       <div className="mx-auto max-w-[720px] space-y-6 px-4 py-8 md:px-6">
         <div>
           <Link href="/alerts" className="text-sm font-medium text-text-link hover:underline">
-            ← Back to My Alerts
+            {t("notifications.backToAlerts")}
           </Link>
           <h1 className="mt-2 font-display text-3xl font-bold text-text-primary">
-            Notification Settings
+            {t("notifications.title")}
           </h1>
           <p className="mt-1 text-base text-text-secondary">
-            Manage delivery channels, digest cadence, and per-water-body alerts.
+            {t("notifications.subtitle")}
           </p>
         </div>
 
         {authLoading || (profile && (wbLoading || prefsLoading)) ? (
           <SkeletonRegion
-            label="Loading notification preferences"
+            label={t("notifications.loading")}
             className="space-y-6 rounded-lg border border-border-default bg-bg-surface p-6"
           >
             <div className="space-y-3">
@@ -178,13 +180,13 @@ export default function NotificationSettingsPage() {
         ) : !profile ? (
           <div className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-4">
             <p className="text-sm text-text-secondary">
-              Sign in to customize alert delivery channels and followed water bodies.
+              {t("notifications.signInPrompt")}
             </p>
             <Link
               href="/account?next=/settings/notifications"
               className="inline-flex h-[42px] items-center justify-center rounded-lg bg-bg-brand px-5 text-sm font-medium text-text-on-brand hover:bg-bg-brand-strong transition-colors"
             >
-              Sign in
+              {t("common.signIn")}
             </Link>
           </div>
         ) : (
@@ -194,16 +196,16 @@ export default function NotificationSettingsPage() {
           >
             <div className="space-y-3">
               <h2 className="font-display text-lg font-semibold text-text-primary">
-                Channels
+                {t("notifications.channels")}
               </h2>
               <div className="flex flex-col gap-3">
                 <Checkbox
-                  label="Email alerts"
+                  label={t("notifications.emailAlerts")}
                   checked={email}
                   onCheckedChange={(v) => setEmail(Boolean(v))}
                 />
                 <Checkbox
-                  label="In-site notifications"
+                  label={t("notifications.inSiteAlerts")}
                   checked={inSite}
                   onCheckedChange={(v) => setInSite(Boolean(v))}
                 />
@@ -212,22 +214,22 @@ export default function NotificationSettingsPage() {
 
             <div className="space-y-3 border-t border-border-default pt-5">
               <h2 className="font-display text-lg font-semibold text-text-primary">
-                Digest frequency
+                {t("notifications.digestFrequency")}
               </h2>
               <RadioGroup
                 value={digest}
                 onValueChange={(v) => setDigest(v === "daily" ? "daily" : "instant")}
-                aria-label="Digest frequency"
+                aria-label={t("notifications.digestFrequency")}
                 className="flex flex-col gap-3"
               >
-                <RadioItem value="instant" label="Instant alerts" />
-                <RadioItem value="daily" label="Daily digest" />
+                <RadioItem value="instant" label={t("notifications.instantAlerts")} />
+                <RadioItem value="daily" label={t("notifications.dailyDigest")} />
               </RadioGroup>
             </div>
 
             <div className="space-y-3 border-t border-border-default pt-5">
               <h2 className="font-display text-lg font-semibold text-text-primary">
-                Followed water bodies
+                {t("notifications.followedTitle")}
               </h2>
               <div className="flex flex-col gap-3">
                 {waterBodies.map((wb) => (
@@ -249,7 +251,7 @@ export default function NotificationSettingsPage() {
 
             <div className="flex flex-wrap items-center gap-4 pt-2">
               <Button type="submit" variant="primary" disabled={saving}>
-                {saving ? "Saving..." : "Save preferences"}
+                {saving ? t("common.saving") : t("notifications.saveBtn")}
               </Button>
               {savedMsg && (
                 <span role="status" className="text-sm font-medium text-text-link">

@@ -6,6 +6,16 @@ import type {
 } from "@/frontend/data/mock-ecotrack";
 import { formatAlertTimestamp } from "@/backend/utils/format";
 
+export interface RecoveryAlertItem {
+  id: string;
+  title: string;
+  body: string;
+  timestamp: string;
+  waterBodyName: string;
+  waterBodySlug: string;
+  unread: boolean;
+}
+
 export async function listAlerts(options?: {
   waterBodyId?: string;
   limit?: number;
@@ -60,6 +70,49 @@ export async function listAlerts(options?: {
             },
           }
         : {}),
+    };
+  });
+}
+
+export async function listRecoveryAlerts(options?: {
+  waterBodyId?: string;
+  limit?: number;
+}): Promise<RecoveryAlertItem[]> {
+  const supabase = await createClient();
+
+  let query = supabase
+    .from("alerts")
+    .select("id, water_body_id, title, body, unread, created_at")
+    .eq("category", "recovery")
+    .order("created_at", { ascending: false })
+    .limit(options?.limit ?? 10);
+
+  if (options?.waterBodyId) {
+    query = query.eq("water_body_id", options.waterBodyId);
+  }
+
+  const [{ data: rows, error }, { data: wbs }] = await Promise.all([
+    query,
+    supabase.from("water_bodies").select("id, name, slug"),
+  ]);
+
+  if (error || !rows) return [];
+
+  const wbMap = new Map<string, { name: string; slug: string }>();
+  for (const wb of wbs ?? []) {
+    wbMap.set(wb.id, { name: wb.name, slug: wb.slug });
+  }
+
+  return rows.map((row) => {
+    const wb = wbMap.get(row.water_body_id);
+    return {
+      id: row.id,
+      title: row.title,
+      body: row.body,
+      timestamp: formatAlertTimestamp(row.created_at),
+      waterBodyName: wb?.name ?? row.water_body_id,
+      waterBodySlug: wb?.slug ?? "",
+      unread: row.unread,
     };
   });
 }

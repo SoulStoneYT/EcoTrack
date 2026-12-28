@@ -21,10 +21,15 @@ import type {
   ComplianceCheck,
   RemediationStep,
 } from "@/frontend/data/mock-ecotrack";
+import type { RecoveryAlertItem } from "@/backend/services/alerts";
+import { useUserRole } from "@/frontend/context/RoleContext";
+import { useI18n } from "@/i18n";
 
 type AlertFilter = "all" | "unread" | "recovery";
 
 function AlertsContent() {
+  const { t } = useI18n();
+  const { role } = useUserRole();
   const searchParams = useSearchParams();
   const rawFilter = searchParams.get("filter");
   const initialFilter: AlertFilter =
@@ -43,6 +48,7 @@ function AlertsContent() {
     );
   }, [filter]);
   const [alerts, setAlerts] = React.useState<AlertItem[]>([]);
+  const [recoveryAlerts, setRecoveryAlerts] = React.useState<RecoveryAlertItem[]>([]);
   const [checks, setChecks] = React.useState<ComplianceCheck[]>([]);
   const [plan, setPlan] = React.useState<RemediationStep[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -54,6 +60,7 @@ function AlertsContent() {
       .then((data) => {
         if (!active || !data) return;
         setAlerts((data.alerts ?? []) as AlertItem[]);
+        setRecoveryAlerts((data.recoveryAlerts ?? []) as RecoveryAlertItem[]);
         setChecks((data.complianceChecks ?? []) as ComplianceCheck[]);
         setPlan((data.remediationPlan ?? []) as RemediationStep[]);
       })
@@ -66,6 +73,18 @@ function AlertsContent() {
     };
   }, []);
 
+  const handleMarkRead = async (alertId: string) => {
+    const res = await fetch(`/api/alerts/${encodeURIComponent(alertId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ unread: false }),
+    });
+    if (!res.ok) return;
+    setAlerts((prev) =>
+      prev.map((a) => (a.id === alertId ? { ...a, unread: false } : a))
+    );
+  };
+
   const unreadCount = alerts.filter((a) => a.unread).length;
   const visibleAlerts =
     filter === "unread" ? alerts.filter((a) => a.unread) : alerts;
@@ -76,38 +95,38 @@ function AlertsContent() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="font-display text-3xl font-bold text-text-primary">
-              My Alerts
+              {t("alerts.title")}
             </h1>
             <p className="mt-1 text-base text-text-secondary">
-              Threshold, sudden-change, offline &amp; recovery alerts
+              {t("alerts.subtitle")}
             </p>
           </div>
           <Link
             href="/settings/notifications"
             className="inline-flex h-[42px] items-center justify-center rounded-lg border border-text-primary px-5 text-sm font-medium text-text-primary hover:bg-text-primary/5 transition-colors"
           >
-            Notification settings
+            {t("alerts.notificationSettings")}
           </Link>
         </div>
 
         <div
           className="flex flex-wrap gap-2"
           role="group"
-          aria-label="Filter alerts"
+          aria-label={t("alerts.filterAria")}
         >
           <FilterChip active={filter === "all"} onClick={() => setFilter("all")}>
-            All
+            {t("alerts.filterAll")}
           </FilterChip>
           <FilterChip active={filter === "unread"} onClick={() => setFilter("unread")}>
-            Unread ({unreadCount})
+            {t("alerts.filterUnread", { count: unreadCount })}
           </FilterChip>
           <FilterChip active={filter === "recovery"} onClick={() => setFilter("recovery")}>
-            Recovery
+            {t("alerts.filterRecovery")}
           </FilterChip>
         </div>
 
         {loading ? (
-          <SkeletonRegion label="Loading alerts" className="space-y-4">
+          <SkeletonRegion label={t("alerts.loading")} className="space-y-4">
             <AlertCardSkeleton />
             <AlertCardSkeleton />
             <ComplianceAndRemediationSkeleton rows={3} />
@@ -120,11 +139,18 @@ function AlertsContent() {
             {filter !== "recovery" && (
               <div className="space-y-4">
                 {visibleAlerts.map((alert) => (
-                  <AlertCard key={alert.id} alert={alert} headingAs="h2" />
+                  <AlertCard
+                    key={alert.id}
+                    alert={alert}
+                    headingAs="h2"
+                    onMarkRead={
+                      role === "Admin" ? (id) => void handleMarkRead(id) : undefined
+                    }
+                  />
                 ))}
                 {visibleAlerts.length === 0 && (
                   <div className="rounded-lg border border-border-default bg-bg-surface p-6 text-sm text-text-secondary">
-                    No active alerts matching this filter.
+                    {t("alerts.noMatching")}
                   </div>
                 )}
                 {checks.length > 0 && (
@@ -135,12 +161,23 @@ function AlertsContent() {
             )}
 
             {filter !== "unread" && (
-              <div className="rounded-lg border border-border-default bg-bg-surface">
-                <ListRow
-                  title="Sensor node esp32-powai-n02 reconnected"
-                  description="Yesterday, 18:10 · Powai Lake"
-                  trailing={<StatusBadge status="good" label="Recovery" />}
-                />
+              <div className="divide-y divide-border-default rounded-lg border border-border-default bg-bg-surface">
+                {recoveryAlerts.length > 0 ? (
+                  recoveryAlerts.map((rec) => (
+                    <ListRow
+                      key={rec.id}
+                      title={rec.title}
+                      description={`${rec.waterBodyName} · ${rec.timestamp} — ${rec.body}`}
+                      trailing={<StatusBadge status="good" label={t("alerts.recoveryBadge")} />}
+                    />
+                  ))
+                ) : (
+                  <div className="p-5 text-sm text-text-secondary">
+                    No node or water-quality recovery events logged yet. Recovery
+                    alerts are recorded automatically when an offline ESP32 node
+                    reconnects or a lake returns to Good status.
+                  </div>
+                )}
               </div>
             )}
           </>

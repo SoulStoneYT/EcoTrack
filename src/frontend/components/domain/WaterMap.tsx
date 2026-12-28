@@ -6,6 +6,7 @@ import type { WaterBody } from "@/frontend/data/mock-ecotrack";
 import { FilterChip } from "@/frontend/components/ui/Chips";
 import { SkeletonBlock } from "@/frontend/components/skeletons/SkeletonPrimitives";
 import type { MapLayerMode } from "@/frontend/components/domain/LeafletWaterMap";
+import { useI18n, type TranslationKey } from "@/i18n";
 
 const LeafletWaterMap = dynamic(
   () => import("@/frontend/components/domain/LeafletWaterMap"),
@@ -29,10 +30,10 @@ const LeafletWaterMap = dynamic(
   }
 );
 
-const LAYER_OPTIONS: { id: MapLayerMode; label: string }[] = [
-  { id: "pins", label: "Pins" },
-  { id: "heatmap", label: "Heatmap" },
-  { id: "satellite", label: "Satellite" },
+const LAYER_OPTIONS: { id: MapLayerMode; labelKey: TranslationKey }[] = [
+  { id: "pins", labelKey: "map.pins" },
+  { id: "heatmap", labelKey: "map.heatmap" },
+  { id: "satellite", labelKey: "map.satellite" },
 ];
 
 export interface WaterMapProps {
@@ -54,6 +55,7 @@ export function WaterMap({
   onSelect,
   className = "",
 }: WaterMapProps) {
+  const { t } = useI18n();
   const [internalLayer, setInternalLayer] = React.useState<MapLayerMode>(initialLayer);
   const layerMode = layer ?? internalLayer;
   const setLayerMode = (next: MapLayerMode) => {
@@ -65,14 +67,14 @@ export function WaterMap({
     <div
       className={`flex flex-col overflow-hidden rounded-lg border border-border-default bg-bg-surface ${className}`}
       role="region"
-      aria-label="Interactive GIS water bodies map"
+      aria-label={t("map.regionAria")}
     >
       {/* Map View Toolbar (outside Leaflet panes so it is never covered) */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-default bg-bg-surface px-3 py-2">
         <div
           className="flex flex-wrap items-center gap-1.5"
           role="group"
-          aria-label="Map view"
+          aria-label={t("map.viewAria")}
         >
           {LAYER_OPTIONS.map((opt) => (
             <FilterChip
@@ -80,16 +82,16 @@ export function WaterMap({
               active={layerMode === opt.id}
               onClick={() => setLayerMode(opt.id)}
             >
-              {opt.label}
+              {t(opt.labelKey)}
             </FilterChip>
           ))}
         </div>
         <span className="hidden text-xs text-text-secondary sm:inline">
           {layerMode === "pins"
-            ? "Status markers"
+            ? t("map.pinsDesc")
             : layerMode === "heatmap"
-              ? "WQI risk overlay"
-              : "Esri satellite imagery"}
+              ? t("map.heatmapDesc")
+              : t("map.satelliteDesc")}
         </span>
       </div>
 
@@ -107,15 +109,15 @@ export function WaterMap({
       {layerMode === "heatmap" && (
         <div className="flex shrink-0 flex-col gap-1.5 border-t border-border-default bg-bg-surface px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
           <span className="text-xs font-medium text-text-primary">
-            WQI / Contamination Risk
+            {t("map.legendTitle")}
           </span>
           <div className="flex items-center gap-2 sm:w-64">
-            <span className="text-[11px] text-text-secondary">Good (80+)</span>
+            <span className="text-[11px] text-text-secondary">{t("map.legendGood")}</span>
             <div
               className="h-2 flex-1 rounded bg-gradient-to-r from-[#22C55E] via-[#EAB308] to-[#EF4444]"
               aria-hidden
             />
-            <span className="text-[11px] text-text-secondary">Critical (&lt;30)</span>
+            <span className="text-[11px] text-text-secondary">{t("map.legendCritical")}</span>
           </div>
         </div>
       )}

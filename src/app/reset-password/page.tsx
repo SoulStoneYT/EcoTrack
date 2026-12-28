@@ -14,10 +14,12 @@ import {
 } from "@/frontend/components";
 import { useUserRole } from "@/frontend/context/RoleContext";
 import { evaluatePassword } from "@/frontend/utils/password";
+import { useI18n } from "@/i18n";
 
 export default function ResetPasswordPage() {
   const router = useRouter();
   const { refresh } = useUserRole();
+  const { t } = useI18n();
 
   const [checkingSession, setCheckingSession] = React.useState(true);
   const [hasSession, setHasSession] = React.useState(false);
@@ -64,11 +66,11 @@ export default function ResetPasswordPage() {
     setError(null);
 
     if (!pwEval.isStrong) {
-      setError("Please choose a stronger password that meets all requirements.");
+      setError(t("account.errWeakPassword"));
       return;
     }
     if (password !== confirmPassword) {
-      setError("Passwords do not match.");
+      setError(t("account.errPasswordMismatch"));
       return;
     }
 
@@ -85,7 +87,7 @@ export default function ResetPasswordPage() {
       setUpdated(true);
       await refresh();
     } catch {
-      setError("Could not update password right now. Please try again.");
+      setError(t("account.passwordUpdateError"));
     } finally {
       setSubmitting(false);
     }
@@ -103,10 +105,10 @@ export default function ResetPasswordPage() {
             </div>
             <div className="space-y-1.5">
               <h1 className="font-display text-2xl font-bold text-text-primary">
-                Password updated
+                {t("auth.resetDoneTitle")}
               </h1>
               <p className="text-sm text-text-secondary">
-                Your new EcoTrack password is active and you are signed in.
+                {t("auth.resetDoneDesc")}
               </p>
             </div>
             <Button
@@ -115,7 +117,7 @@ export default function ResetPasswordPage() {
               fullWidth
               onClick={() => router.push("/account")}
             >
-              Go to my account
+              {t("auth.goToAccount")}
             </Button>
           </div>
         ) : !hasSession ? (
@@ -125,11 +127,10 @@ export default function ResetPasswordPage() {
             </div>
             <div className="space-y-1.5">
               <h1 className="font-display text-2xl font-bold text-text-primary">
-                Reset link invalid or expired
+                {t("auth.resetInvalidTitle")}
               </h1>
               <p className="text-sm text-text-secondary">
-                Open the latest password reset email link, or request a fresh link
-                below.
+                {t("auth.resetInvalidDesc")}
               </p>
             </div>
             <div className="flex flex-col gap-2.5 sm:flex-row">
@@ -137,13 +138,13 @@ export default function ResetPasswordPage() {
                 href="/forgot-password"
                 className="inline-flex h-[42px] items-center justify-center rounded-lg bg-bg-brand px-5 text-sm font-medium text-text-on-brand hover:bg-bg-brand-strong transition-colors"
               >
-                Request new link
+                {t("auth.requestNewLink")}
               </Link>
               <Link
                 href="/account"
                 className="inline-flex h-[42px] items-center justify-center rounded-lg border border-text-primary px-5 text-sm font-medium text-text-primary hover:bg-text-primary/5 transition-colors"
               >
-                Back to sign in
+                {t("account.backToSignIn")}
               </Link>
             </div>
           </div>
@@ -151,10 +152,10 @@ export default function ResetPasswordPage() {
           <div className="rounded-xl border border-border-default bg-bg-surface p-6 shadow-md space-y-5 md:p-8">
             <div>
               <h1 className="font-display text-2xl font-bold text-text-primary md:text-3xl">
-                Choose a new password
+                {t("auth.chooseNewTitle")}
               </h1>
               <p className="mt-1.5 text-sm text-text-secondary">
-                Pick a strong password you don&apos;t use anywhere else.
+                {t("auth.chooseNewSubtitle")}
               </p>
             </div>
 
@@ -167,22 +168,22 @@ export default function ResetPasswordPage() {
             <form onSubmit={handleSubmit} className="space-y-4">
               <PasswordField
                 id="reset-new-password"
-                label="New password"
+                label={t("account.newPasswordLabel")}
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Create a strong password"
+                placeholder={t("account.passwordPlaceholder")}
                 required
               />
               <PasswordStrengthMeter password={password} evaluation={pwEval} />
               <PasswordField
                 id="reset-confirm-password"
-                label="Confirm new password"
+                label={t("account.confirmNewPasswordLabel")}
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter new password"
-                error={confirmMismatch ? "Passwords do not match." : undefined}
+                placeholder={t("account.confirmNewPlaceholder")}
+                error={confirmMismatch ? t("account.errPasswordMismatch") : undefined}
                 required
               />
               <Button
@@ -191,7 +192,7 @@ export default function ResetPasswordPage() {
                 fullWidth
                 disabled={submitting || !pwEval.isStrong || confirmPassword !== password}
               >
-                {submitting ? "Updating password..." : "Update password"}
+                {submitting ? t("account.updatingPasswordBtn") : t("account.updatePasswordBtn")}
               </Button>
             </form>
           </div>

@@ -11,8 +11,10 @@ import {
   OfflineBanner,
   StatCardSkeleton,
 } from "@/frontend/components";
+import { useI18n } from "@/i18n";
 
 export default function SystemStatesPage() {
+  const { t } = useI18n();
   const [retried, setRetried] = React.useState(false);
 
   return (
@@ -20,11 +22,10 @@ export default function SystemStatesPage() {
       <div className="mx-auto max-w-[960px] space-y-6 px-4 py-8 md:px-6">
         <div>
           <h1 className="font-display text-3xl font-bold text-text-primary">
-            System States
+            {t("states.title")}
           </h1>
           <p className="mt-1 text-base text-text-secondary">
-            Reference states for offline mode, API errors, loading skeletons,
-            and empty results.
+            {t("states.subtitle")}
           </p>
         </div>
 
@@ -33,15 +34,13 @@ export default function SystemStatesPage() {
         <ErrorBanner
           onRetry={() => setRetried(true)}
           message={
-            retried
-              ? "Retrying connection to sensor ingestion API..."
-              : "Showing the latest cached data. Retry in a few seconds."
+            retried ? t("states.retryingMsg") : t("states.errorMsg")
           }
         />
 
         <section className="space-y-4">
           <h2 className="font-display text-lg font-semibold text-text-primary">
-            Skeleton Loading Primitives
+            {t("states.skeletonHeading")}
           </h2>
           <LoadingSkeleton rows={3} />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -53,11 +52,11 @@ export default function SystemStatesPage() {
             <LakeCardSkeleton />
             <LakeCardSkeleton variant="elevated" />
           </div>
-          <DataTableSkeleton columns={4} rows={3} label="Preview table skeleton" />
+          <DataTableSkeleton columns={4} rows={3} label={t("states.skeletonHeading")} />
         </section>
 
         <EmptyState
-          actionLabel="Reset filters"
+          actionLabel={t("states.resetFilters")}
           onAction={() => setRetried(false)}
         />
       </div>

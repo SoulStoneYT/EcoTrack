@@ -1,4 +1,7 @@
+"use client";
+
 import * as React from "react";
+import { useI18n } from "@/i18n";
 
 export interface FilterChipProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -38,6 +41,8 @@ export function SourceTag({
   children: React.ReactNode;
   className?: string;
 }) {
+  const { tEnum } = useI18n();
+  const display = typeof children === "string" ? tEnum("source", children) : children;
   return (
     <span
       className={[
@@ -47,7 +52,7 @@ export function SourceTag({
         .filter(Boolean)
         .join(" ")}
     >
-      {children}
+      {display}
     </span>
   );
 }
@@ -59,6 +64,7 @@ export function FreshnessChip({
   freshness: "Current" | "Stale" | "Offline";
   className?: string;
 }) {
+  const { tEnum } = useI18n();
   const dotColor =
     freshness === "Current"
       ? "bg-brand-accent"
@@ -76,7 +82,7 @@ export function FreshnessChip({
         .join(" ")}
     >
       <span className={`h-2 w-2 rounded-full ${dotColor}`} aria-hidden />
-      <span>{freshness}</span>
+      <span>{tEnum("freshness", freshness)}</span>
     </span>
   );
 }

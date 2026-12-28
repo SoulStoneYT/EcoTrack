@@ -4,6 +4,7 @@ import * as React from "react";
 import type { RemediationStep } from "@/frontend/data/mock-ecotrack";
 import { Button } from "@/frontend/components/ui/Button";
 import { StatusBadge } from "@/frontend/components/ui/StatusBadge";
+import { useI18n } from "@/i18n";
 
 export function RemediationPlanPanel({
   steps,
@@ -18,9 +19,10 @@ export function RemediationPlanPanel({
   initialStatus?: string;
   generatedBy?: string;
 }) {
+  const { t, tEnum } = useI18n();
   const [actionStatus, setActionStatus] = React.useState<string | null>(
     initialStatus && initialStatus !== "draft"
-      ? `Plan status: ${initialStatus}.`
+      ? t("cards.planStatus", { status: initialStatus })
       : null
   );
   const [busy, setBusy] = React.useState(false);
@@ -28,17 +30,17 @@ export function RemediationPlanPanel({
   React.useEffect(() => {
     setActionStatus(
       initialStatus && initialStatus !== "draft"
-        ? `Plan status: ${initialStatus}.`
+        ? t("cards.planStatus", { status: initialStatus })
         : null
     );
-  }, [planId, initialStatus]);
+  }, [planId, initialStatus, t]);
 
   const runAction = async (action: "approve" | "assign") => {
     if (!planId) {
       setActionStatus(
         action === "approve"
-          ? "Remediation plan approved."
-          : "Assigned to Field Tech."
+          ? t("cards.planApproved")
+          : t("cards.planAssigned")
       );
       return;
     }
@@ -59,22 +61,25 @@ export function RemediationPlanPanel({
         emailsSent?: number;
       };
       if (!res.ok) {
-        setActionStatus(data.error ?? "Action failed.");
+        setActionStatus(data.error ?? t("cards.actionFailed"));
         return;
       }
       if (action === "approve") {
-        const followerNote =
-          typeof data.notifiedCount === "number" && data.notifiedCount > 0
-            ? ` Notified ${data.notifiedCount} follower(s) (${data.emailsSent ?? 0} email(s)).`
-            : "";
-        setActionStatus(
-          `Remediation plan approved & logged to audit trail.${followerNote}`
-        );
+        if (typeof data.notifiedCount === "number" && data.notifiedCount > 0) {
+          setActionStatus(
+            t("cards.planApprovedNotified", {
+              count: data.notifiedCount,
+              emails: data.emailsSent ?? 0,
+            })
+          );
+        } else {
+          setActionStatus(t("cards.planApprovedLogged"));
+        }
       } else {
-        setActionStatus("Assigned to Field Tech & logged to audit trail.");
+        setActionStatus(t("cards.planAssignedLogged"));
       }
     } catch {
-      setActionStatus("Network error while updating plan.");
+      setActionStatus(t("cards.networkErrorPlan"));
     } finally {
       setBusy(false);
     }
@@ -126,7 +131,7 @@ export function RemediationPlanPanel({
           {generatedBy}
         </div>
         <h3 className="font-display text-lg font-semibold text-text-primary">
-          Automated Remediation Action Plan
+          {t("cards.remediationTitle")}
         </h3>
       </div>
 
@@ -148,9 +153,9 @@ export function RemediationPlanPanel({
                 {item.step}. {item.action}
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <StatusBadge status={priorityStatus} label={item.priority} />
+                <StatusBadge status={priorityStatus} label={tEnum("priority", item.priority)} />
                 <span className="rounded bg-bg-subtle px-2 py-0.5 text-xs font-medium text-text-secondary">
-                  {item.assignee}
+                  {tEnum("assignee", item.assignee)}
                 </span>
               </div>
             </li>
@@ -167,7 +172,7 @@ export function RemediationPlanPanel({
               loading={busy}
               onClick={() => void runAction("approve")}
             >
-              Approve Plan
+              {t("cards.approvePlan")}
             </Button>
             <Button
               variant="secondary"
@@ -175,14 +180,14 @@ export function RemediationPlanPanel({
               disabled={busy}
               onClick={() => void runAction("assign")}
             >
-              Assign to Technician
+              {t("cards.assignTech")}
             </Button>
             <Button
               variant="ghost"
               size="sm"
               onClick={() => void handleExportPdf()}
             >
-              Export PDF
+              {t("cards.exportPdf")}
             </Button>
           </div>
           {actionStatus && (

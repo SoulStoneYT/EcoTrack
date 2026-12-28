@@ -23,9 +23,11 @@ import type {
   ReportSummary,
   WaterBody,
 } from "@/frontend/data/mock-ecotrack";
+import { useI18n } from "@/i18n";
 
 export default function HomePage() {
   const router = useRouter();
+  const { t } = useI18n();
   const [query, setQuery] = React.useState("");
   const [waterBodies, setWaterBodies] = React.useState<WaterBody[]>([]);
   const [alerts, setAlerts] = React.useState<AlertItem[]>([]);
@@ -86,11 +88,10 @@ export default function HomePage() {
           {/* Hero */}
           <section className="space-y-5 rounded-2xl bg-bg-accent-tint p-6 md:p-10">
             <h1 className="font-display text-2xl font-bold leading-tight text-text-primary sm:text-3xl md:max-w-2xl md:text-[40px]">
-              Check local water quality
+              {t("home.heroTitle")}
             </h1>
             <p className="max-w-2xl text-base text-text-secondary md:text-lg">
-              Live sensor readings and satellite observations for lakes, rivers,
-              ponds, and reservoirs.
+              {t("home.heroSubtitle")}
             </p>
             <form
               onSubmit={handleSearch}
@@ -101,30 +102,30 @@ export default function HomePage() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   onClear={() => setQuery("")}
-                  placeholder="Search a water body"
-                  aria-label="Search a water body"
+                  placeholder={t("common.searchWaterBody")}
+                  aria-label={t("common.searchWaterBody")}
                 />
               </div>
               <div className="flex flex-wrap shrink-0 gap-2">
                 <Button type="submit" variant="primary">
-                  Explore map
+                  {t("home.exploreMap")}
                 </Button>
                 <Link
                   href="/satellite"
                   className="inline-flex h-[42px] shrink-0 items-center justify-center rounded-lg border border-text-primary px-[22px] text-sm font-medium text-text-primary hover:bg-text-primary/5 transition-colors"
                 >
-                  View satellite data
+                  {t("home.viewSatellite")}
                 </Link>
               </div>
             </form>
           </section>
 
           {/* Platform Statistics */}
-          <section aria-label="Platform statistics" className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4 md:gap-6">
+          <section aria-label={t("home.statsAria")} className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4 md:gap-6">
             {[
-              { value: loading ? null : String(waterBodies.length), label: "Water bodies" },
-              { value: loading || nodeCount === null ? null : String(nodeCount), label: "Active sensor nodes" },
-              { value: loading ? null : String(alerts.length), label: "Active alerts" },
+              { value: loading ? null : String(waterBodies.length), label: t("home.statWaterBodies") },
+              { value: loading || nodeCount === null ? null : String(nodeCount), label: t("home.statActiveNodes") },
+              { value: loading ? null : String(alerts.length), label: t("home.statActiveAlerts") },
             ].map((stat) => (
               <div
                 key={stat.label}
@@ -149,11 +150,14 @@ export default function HomePage() {
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <h2 className="font-display text-2xl font-semibold text-text-primary">
-                  Featured water bodies
+                  {t("home.featuredTitle")}
                 </h2>
                 {waterBodies.length > 0 && (
                   <p className="mt-0.5 text-sm text-text-secondary">
-                    Showing {featuredLakes.length} of {waterBodies.length} monitored water bodies
+                    {t("home.featuredCount", {
+                      shown: featuredLakes.length,
+                      total: waterBodies.length,
+                    })}
                   </p>
                 )}
               </div>
@@ -161,12 +165,12 @@ export default function HomePage() {
                 href="/directory"
                 className="text-sm font-medium text-text-link hover:underline"
               >
-                Directory →
+                {t("home.directoryLink")}
               </Link>
             </div>
             {loading ? (
               <SkeletonRegion
-                label="Loading monitored water bodies"
+                label={t("home.loadingWaterBodies")}
                 className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
               >
                 <LakeCardSkeleton />
@@ -186,14 +190,14 @@ export default function HomePage() {
                       href="/explore"
                       className="inline-flex h-[42px] items-center justify-center rounded-lg border border-text-primary bg-bg-surface px-[22px] text-sm font-medium text-text-primary transition-colors hover:bg-text-primary/5"
                     >
-                      Explore all {waterBodies.length} water bodies →
+                      {t("home.exploreAll", { count: waterBodies.length })}
                     </Link>
                   </div>
                 )}
               </div>
             ) : (
               <div className="rounded-lg border border-border-default bg-bg-surface p-6 text-sm text-text-secondary">
-                No water bodies found.
+                {t("home.noWaterBodies")}
               </div>
             )}
           </section>
@@ -202,13 +206,13 @@ export default function HomePage() {
           <section className="space-y-4">
             <div className="flex items-center justify-between gap-4">
               <h2 className="font-display text-2xl font-semibold text-text-primary">
-                Explore the map
+                {t("home.exploreMapTitle")}
               </h2>
               <Link
                 href="/explore"
                 className="text-sm font-medium text-text-link hover:underline"
               >
-                Open explorer
+                {t("home.openExplorer")}
               </Link>
             </div>
             <WaterMap
@@ -224,24 +228,24 @@ export default function HomePage() {
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-4">
                 <h2 className="font-display text-2xl font-semibold text-text-primary">
-                  Recent updates
+                  {t("home.recentUpdates")}
                 </h2>
                 <Link
                   href="/alerts"
                   className="text-sm font-medium text-text-link hover:underline"
                 >
-                  All alerts
+                  {t("home.allAlerts")}
                 </Link>
               </div>
               {loading ? (
-                <SkeletonRegion label="Loading alerts">
+                <SkeletonRegion label={t("home.loadingAlerts")}>
                   <AlertCardSkeleton />
                 </SkeletonRegion>
               ) : alerts[0] ? (
                 <AlertCard alert={alerts[0]} />
               ) : (
                 <div className="rounded-lg border border-border-default bg-bg-surface p-6 text-sm text-text-secondary">
-                  No active alerts.
+                  {t("home.noActiveAlerts")}
                 </div>
               )}
             </div>
@@ -249,24 +253,24 @@ export default function HomePage() {
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-4">
                 <h2 className="font-display text-2xl font-semibold text-text-primary">
-                  Latest reports
+                  {t("home.latestReports")}
                 </h2>
                 <Link
                   href="/reports"
                   className="text-sm font-medium text-text-link hover:underline"
                 >
-                  All reports
+                  {t("home.allReports")}
                 </Link>
               </div>
               {loading ? (
-                <SkeletonRegion label="Loading reports">
+                <SkeletonRegion label={t("home.loadingReports")}>
                   <ReportCardSkeleton />
                 </SkeletonRegion>
               ) : reports[0] ? (
                 <ReportCard report={reports[0]} />
               ) : (
                 <div className="rounded-lg border border-border-default bg-bg-surface p-6 text-sm text-text-secondary">
-                  No published reports yet.
+                  {t("home.noReports")}
                 </div>
               )}
             </div>
@@ -276,28 +280,28 @@ export default function HomePage() {
           <section className="space-y-4">
             <div className="flex items-center justify-between gap-4">
               <h2 className="font-display text-2xl font-semibold text-text-primary">
-                How EcoTrack works
+                {t("home.howItWorksTitle")}
               </h2>
               <Link
                 href="/methods"
                 className="text-sm font-medium text-text-link hover:underline"
               >
-                Read methods
+                {t("home.readMethods")}
               </Link>
             </div>
             <div className="divide-y divide-border-default rounded-lg border border-border-default bg-bg-surface">
               {[
                 {
-                  title: "Live IoT water sensors",
-                  desc: "ESP32 sensor nodes in the water send live TDS, turbidity, and temperature readings.",
+                  title: t("home.step1Title"),
+                  desc: t("home.step1Desc"),
                 },
                 {
-                  title: "Sentinel-2 satellite context",
-                  desc: "Satellite observations and historical trends add surface-area and turbidity context to each reading.",
+                  title: t("home.step2Title"),
+                  desc: t("home.step2Desc"),
                 },
                 {
-                  title: "Threshold alerts",
-                  desc: "Follow a water body to receive alerts when thresholds or sudden changes occur.",
+                  title: t("home.step3Title"),
+                  desc: t("home.step3Desc"),
                 },
               ].map((item) => (
                 <div

@@ -1,9 +1,12 @@
+"use client";
+
 import * as React from "react";
 import Link from "next/link";
 import type { WaterBody } from "@/frontend/data/mock-ecotrack";
 import { StatusBadge } from "@/frontend/components/ui/StatusBadge";
 import { FreshnessChip, SourceTag } from "@/frontend/components/ui/Chips";
 import { WQIBadge } from "@/frontend/components/domain/WQIBadge";
+import { useI18n } from "@/i18n";
 
 export interface LakeCardProps {
   waterBody: WaterBody;
@@ -18,6 +21,7 @@ export function LakeCard({
   href,
   headingAs = "h3",
 }: LakeCardProps) {
+  const { t, tEnum } = useI18n();
   const Heading = headingAs;
   const targetHref = href ?? `/water-bodies/${waterBody.slug}`;
   const surfaceClasses =
@@ -43,7 +47,7 @@ export function LakeCard({
       {/* Compact water body summary band */}
       <div className="space-y-2 border-b border-border-default bg-bg-subtle/60 px-6 py-4">
         <div className="flex items-center justify-between gap-2 text-xs text-text-secondary">
-          <span className="font-medium text-text-primary">{waterBody.type}</span>
+          <span className="font-medium text-text-primary">{tEnum("waterType", waterBody.type)}</span>
           <span className="font-mono">{waterBody.satellite.waterExtentHa}</span>
         </div>
         <div
@@ -71,7 +75,7 @@ export function LakeCard({
             <WQIBadge score={waterBody.wqi} />
           ) : (
             <span className="inline-flex items-center rounded-full border border-border-default bg-bg-subtle px-2.5 py-0.5 text-xs font-medium text-text-secondary">
-              Sat only
+              {t("common.satOnly")}
             </span>
           )}
           <SourceTag>{waterBody.sourceType}</SourceTag>
@@ -81,12 +85,12 @@ export function LakeCard({
           <FreshnessChip freshness={waterBody.freshness} />
           {waterBody.readings[0] ? (
             <span className="font-mono font-medium text-text-primary break-words">
-              {waterBody.readings[0].parameter}: {waterBody.readings[0].value}{" "}
+              {tEnum("parameter", waterBody.readings[0].parameter)}: {waterBody.readings[0].value}{" "}
               {waterBody.readings[0].unit}
             </span>
           ) : (
             <span className="font-mono font-medium text-text-primary break-words">
-              Extent: {waterBody.satellite.waterExtentHa}
+              {t("common.extent")}: {waterBody.satellite.waterExtentHa}
             </span>
           )}
         </div>

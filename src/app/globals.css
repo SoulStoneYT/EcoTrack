@@ -139,8 +139,8 @@
   --color-map-land: var(--map-land);
   --color-chart-line: var(--chart-line);
 
-  --font-display: var(--font-display), "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-sans: var(--font-sans), "DM Sans", system-ui, sans-serif;
+  --font-display: var(--font-display), "Plus Jakarta Sans", var(--font-devanagari), "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-sans: var(--font-sans), "DM Sans", var(--font-devanagari), "Noto Sans Devanagari", system-ui, sans-serif;
   --font-mono: var(--font-mono), "Fira Code", monospace;
 
   --shadow-sm: var(--shadow-sm);
@@ -185,6 +185,24 @@
       background: var(--scrollbar-track);
     }
   }
+}
+
+/* Prevent broken Devanagari shirorekha/conjuncts and clipped matras (unlayered to override Tailwind utilities) */
+:lang(hi) body,
+:lang(mr) body {
+  font-family: var(--font-devanagari), "Noto Sans Devanagari", var(--font-sans), system-ui, sans-serif;
+  line-height: 1.6;
+}
+
+:lang(hi) .font-display,
+:lang(mr) .font-display {
+  font-family: var(--font-devanagari), "Noto Sans Devanagari", var(--font-display), system-ui, sans-serif;
+  line-height: 1.35;
+}
+
+:lang(hi) [class*="tracking-"],
+:lang(mr) [class*="tracking-"] {
+  letter-spacing: 0;
 }
 
 /* Theme-aware skeleton shimmer animation (disabled under prefers-reduced-motion) */

@@ -1,5 +1,8 @@
+"use client";
+
 import * as React from "react";
 import { Search, X } from "lucide-react";
+import { useI18n } from "@/i18n";
 
 export interface SearchFieldProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "size"> {
@@ -9,6 +12,7 @@ export interface SearchFieldProps
 
 export const SearchField = React.forwardRef<HTMLInputElement, SearchFieldProps>(
   ({ error, onClear, value, id, name, className = "", ...props }, ref) => {
+    const { t } = useI18n();
     const generatedId = React.useId();
     const inputId = id ?? generatedId;
     const inputName = name ?? inputId;
@@ -42,7 +46,7 @@ export const SearchField = React.forwardRef<HTMLInputElement, SearchFieldProps>(
             <button
               type="button"
               onClick={onClear}
-              aria-label="Clear search"
+              aria-label={t("common.clearSearch")}
               className="absolute right-0.5 inline-flex h-11 w-11 items-center justify-center rounded-lg text-text-secondary hover:bg-bg-subtle hover:text-text-primary cursor-pointer md:right-1 md:h-8 md:w-8 md:rounded"
             >
               <X className="h-4 w-4 md:h-3.5 md:w-3.5" aria-hidden />

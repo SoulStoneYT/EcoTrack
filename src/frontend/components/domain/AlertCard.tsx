@@ -1,14 +1,20 @@
+"use client";
+
 import * as React from "react";
 import Link from "next/link";
 import type { AlertItem } from "@/frontend/data/mock-ecotrack";
+import { useI18n } from "@/i18n";
 
 export function AlertCard({
   alert,
   headingAs = "h3",
+  onMarkRead,
 }: {
   alert: AlertItem;
   headingAs?: "h2" | "h3";
+  onMarkRead?: (id: string) => void;
 }) {
+  const { t, tTimeLabel } = useI18n();
   const isCritical = alert.severity === "critical";
   const Heading = headingAs;
 
@@ -44,23 +50,36 @@ export function AlertCard({
             isCritical ? "text-status-critical-fg" : "text-status-warning-fg"
           }`}
         >
-          Anomaly Score: {alert.mlAnomaly.score.toFixed(2)} ·{" "}
-          {alert.mlAnomaly.delta}
+          {t("cards.anomalyScore", {
+            score: alert.mlAnomaly.score.toFixed(2),
+            delta: alert.mlAnomaly.delta,
+          })}
         </p>
       )}
-      <p className="text-xs font-medium text-text-secondary">
-        {alert.timestamp} ·{" "}
-        {alert.waterBodySlug ? (
-          <Link
-            href={`/water-bodies/${alert.waterBodySlug}`}
-            className="text-text-primary underline decoration-current/40 underline-offset-2 hover:text-text-link transition-colors"
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-medium text-text-secondary">
+          {tTimeLabel(alert.timestamp)} ·{" "}
+          {alert.waterBodySlug ? (
+            <Link
+              href={`/water-bodies/${alert.waterBodySlug}`}
+              className="text-text-primary underline decoration-current/40 underline-offset-2 hover:text-text-link transition-colors"
+            >
+              {alert.waterBodyName}
+            </Link>
+          ) : (
+            <span>{alert.waterBodyName}</span>
+          )}
+        </p>
+        {onMarkRead && alert.unread && (
+          <button
+            type="button"
+            onClick={() => onMarkRead(alert.id)}
+            className="text-xs font-medium text-text-link hover:underline cursor-pointer"
           >
-            {alert.waterBodyName}
-          </Link>
-        ) : (
-          <span>{alert.waterBodyName}</span>
+            Mark read
+          </button>
         )}
-      </p>
+      </div>
     </article>
   );
 }

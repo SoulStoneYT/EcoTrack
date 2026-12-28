@@ -1,8 +1,12 @@
+"use client";
+
 import * as React from "react";
 import type { Esp32Node } from "@/frontend/data/mock-ecotrack";
 import { StatusBadge } from "@/frontend/components/ui/StatusBadge";
+import { useI18n } from "@/i18n";
 
 export function ESP32NodeCard({ node }: { node: Esp32Node }) {
+  const { t, tEnum, tTimeLabel } = useI18n();
   return (
     <article className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -11,14 +15,14 @@ export function ESP32NodeCard({ node }: { node: Esp32Node }) {
         </h2>
         <StatusBadge
           status={node.status === "good" ? "good" : node.status}
-          label={node.status === "good" ? "Online" : node.status}
+          label={node.status === "good" ? t("cards.online") : tEnum("status", node.status)}
         />
       </div>
 
       <div className="grid grid-cols-3 gap-3">
         <div className="rounded-lg bg-bg-subtle p-3">
           <div className="text-[11px] font-medium uppercase tracking-[0.5px] text-text-secondary">
-            RSSI
+            {t("cards.rssi")}
           </div>
           <div className="mt-1 font-mono text-sm font-bold text-text-primary">
             {node.rssiDbm} dBm
@@ -26,7 +30,7 @@ export function ESP32NodeCard({ node }: { node: Esp32Node }) {
         </div>
         <div className="rounded-lg bg-bg-subtle p-3">
           <div className="text-[11px] font-medium uppercase tracking-[0.5px] text-text-secondary">
-            Battery
+            {t("cards.battery")}
           </div>
           <div className="mt-1 font-mono text-sm font-bold text-text-primary">
             {node.batteryVolts.toFixed(2)} V
@@ -34,17 +38,20 @@ export function ESP32NodeCard({ node }: { node: Esp32Node }) {
         </div>
         <div className="rounded-lg bg-bg-subtle p-3">
           <div className="text-[11px] font-medium uppercase tracking-[0.5px] text-text-secondary">
-            Buffer
+            {t("cards.buffer")}
           </div>
           <div className="mt-1 font-mono text-sm font-bold text-text-primary">
-            {node.bufferedQueue} queued
+            {t("cards.queued", { count: node.bufferedQueue })}
           </div>
         </div>
       </div>
 
       <p className="text-xs text-text-secondary">
-        Firmware {node.firmwareVersion} · Last seen {node.lastSeen} · Calibrated{" "}
-        {node.calibratedAt}
+        {t("cards.nodeMeta", {
+          fw: node.firmwareVersion,
+          lastSeen: tTimeLabel(node.lastSeen),
+          calibrated: tTimeLabel(node.calibratedAt),
+        })}
       </p>
     </article>
   );

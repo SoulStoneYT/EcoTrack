@@ -16,6 +16,7 @@ import {
 } from "@/frontend/components";
 import type { WaterBody } from "@/frontend/data/mock-ecotrack";
 import type { MapLayerMode } from "@/frontend/components/domain/LeafletWaterMap";
+import { useI18n } from "@/i18n";
 
 type ExploreFilter = "all" | "good" | "iot" | "sat";
 
@@ -42,6 +43,7 @@ function ExploreContent({
   initialLake: string;
   initialMap: MapLayerMode;
 }) {
+  const { t, tEnum, tTimeLabel } = useI18n();
   const [waterBodies, setWaterBodies] = React.useState<WaterBody[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [query, setQuery] = React.useState(initialQuery);
@@ -107,12 +109,12 @@ function ExploreContent({
           <aside className="w-full shrink-0 space-y-4 border-b border-border-default bg-bg-surface p-4 md:p-6 lg:w-[420px] lg:overflow-y-auto lg:border-r lg:border-b-0">
             <div>
               <h1 className="font-display text-2xl font-semibold text-text-primary">
-                Explore water bodies
+                {t("explore.title")}
               </h1>
               <p className="mt-1 text-sm text-text-secondary">
                 {loading
-                  ? "Loading monitored zones..."
-                  : `${filtered.length} monitored · Maharashtra`}
+                  ? t("explore.loadingZones")
+                  : t("explore.monitoredCount", { count: filtered.length })}
               </p>
             </div>
 
@@ -120,32 +122,32 @@ function ExploreContent({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onClear={() => setQuery("")}
-              placeholder="Search a water body"
-              aria-label="Search a water body"
+              placeholder={t("common.searchWaterBody")}
+              aria-label={t("common.searchWaterBody")}
             />
 
             <div
               className="flex flex-wrap gap-2"
               role="group"
-              aria-label="Filter water bodies"
+              aria-label={t("explore.filterAria")}
             >
               <FilterChip active={filter === "all"} onClick={() => setFilter("all")}>
-                All
+                {t("explore.filterAll")}
               </FilterChip>
               <FilterChip active={filter === "good"} onClick={() => setFilter("good")}>
-                Good
+                {t("explore.filterGood")}
               </FilterChip>
               <FilterChip active={filter === "iot"} onClick={() => setFilter("iot")}>
-                IoT sensor
+                {t("explore.filterIot")}
               </FilterChip>
               <FilterChip active={filter === "sat"} onClick={() => setFilter("sat")}>
-                Sat only
+                {t("explore.filterSat")}
               </FilterChip>
             </div>
 
             <div className="space-y-3">
               {loading ? (
-                <SkeletonRegion label="Loading monitored water bodies" className="space-y-3">
+                <SkeletonRegion label={t("explore.loadingList")} className="space-y-3">
                   {Array.from({ length: 5 }).map((_, idx) => (
                     <div
                       key={idx}
@@ -163,11 +165,15 @@ function ExploreContent({
               ) : (
                 filtered.map((wb) => {
                   const active = wb.id === selectedId;
+                  const timeLabel = tTimeLabel(wb.updatedAt);
                   const readingLine = wb.readings[0]
-                    ? `TDS ${wb.readings[0].value} ${wb.readings[0].unit} · ${wb.updatedAt}`
-                    : `Water extent ${wb.satellite.waterExtentHa} · ${wb.updatedAt}`;
+                    ? `TDS ${wb.readings[0].value} ${wb.readings[0].unit} · ${timeLabel}`
+                    : t("explore.waterExtentLine", {
+                        extent: wb.satellite.waterExtentHa,
+                        time: timeLabel,
+                      });
                   const badgeText =
-                    wb.wqi > 0 ? `WQI ${wb.wqi}` : "Sat only";
+                    wb.wqi > 0 ? `WQI ${wb.wqi}` : t("common.satOnly");
                   return (
                     <button
                       key={wb.id}
@@ -190,7 +196,7 @@ function ExploreContent({
                         </span>
                       </div>
                       <div className="mt-0.5 text-sm text-text-secondary">
-                        {wb.location} · {wb.sourceType}
+                        {wb.location} · {tEnum("source", wb.sourceType)}
                       </div>
                       <div className="mt-1 font-mono text-xs text-text-link">
                         {readingLine}

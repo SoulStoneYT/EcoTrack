@@ -7,6 +7,23 @@ import {
   PASSWORD_RULE_LABELS,
   type PasswordEvaluation,
 } from "@/frontend/utils/password";
+import { useI18n, type TranslationKey } from "@/i18n";
+
+const RULE_KEY_MAP: Record<keyof PasswordEvaluation["rules"], TranslationKey> = {
+  length: "account.ruleLength",
+  upper: "account.ruleUpper",
+  lower: "account.ruleLower",
+  number: "account.ruleNumber",
+  special: "account.ruleSpecial",
+};
+
+const LABEL_KEY_MAP: Record<PasswordEvaluation["score"], TranslationKey> = {
+  0: "account.strengthNotEntered",
+  1: "account.strengthWeak",
+  2: "account.strengthFair",
+  3: "account.strengthGood",
+  4: "account.strengthStrong",
+};
 
 export interface PasswordStrengthMeterProps {
   password: string;
@@ -40,6 +57,7 @@ export function PasswordStrengthMeter({
   evaluation,
   className = "",
 }: PasswordStrengthMeterProps) {
+  const { t } = useI18n();
   const result = evaluation ?? evaluatePassword(password);
   const activeBarClass = SCORE_BAR_CLASS[result.score];
   const labelTextClass = SCORE_TEXT_CLASS[result.score];
@@ -50,13 +68,13 @@ export function PasswordStrengthMeter({
     >
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="font-medium text-text-secondary">
-          Password strength
+          {t("account.strengthTitle")}
         </span>
         <span
           aria-live="polite"
           className={`font-medium ${labelTextClass}`}
         >
-          {result.score === 0 ? "Not entered" : result.label}
+          {t(LABEL_KEY_MAP[result.score])}
         </span>
       </div>
 
@@ -76,8 +94,8 @@ export function PasswordStrengthMeter({
       </div>
 
       {/* Rule checklist */}
-      <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2" aria-label="Password requirements">
-        {PASSWORD_RULE_LABELS.map(({ key, label }) => {
+      <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2" aria-label={t("account.requirementsAria")}>
+        {PASSWORD_RULE_LABELS.map(({ key }) => {
           const met = result.rules[key];
           return (
             <li
@@ -91,7 +109,7 @@ export function PasswordStrengthMeter({
               ) : (
                 <Circle className="h-3 w-3 shrink-0 opacity-60" aria-hidden />
               )}
-              <span>{label}</span>
+              <span>{t(RULE_KEY_MAP[key])}</span>
             </li>
           );
         })}

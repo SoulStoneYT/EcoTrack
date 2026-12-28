@@ -7,6 +7,7 @@ import { X } from "lucide-react";
 import { Button } from "@/frontend/components/ui/Button";
 import { Checkbox, RadioGroup, RadioItem } from "@/frontend/components/ui/Controls";
 import { useUserRole } from "@/frontend/context/RoleContext";
+import { useI18n } from "@/i18n";
 
 export interface FollowModalProps {
   waterBodyId?: string;
@@ -17,9 +18,10 @@ export interface FollowModalProps {
 export function FollowModal({
   waterBodyId,
   waterBodyName,
-  triggerLabel = "Follow",
+  triggerLabel,
 }: FollowModalProps) {
   const { profile } = useUserRole();
+  const { t } = useI18n();
   const [open, setOpen] = React.useState(false);
   const [emailAlerts, setEmailAlerts] = React.useState(true);
   const [inSite, setInSite] = React.useState(true);
@@ -51,7 +53,7 @@ export function FollowModal({
 
   const handleSave = async () => {
     if (!profile) {
-      setError("Sign in first to follow water bodies and receive alerts.");
+      setError(t("followModal.errSignIn"));
       return;
     }
     if (!waterBodyId) {
@@ -74,13 +76,13 @@ export function FollowModal({
       });
       if (!res.ok) {
         const err = (await res.json()) as { error?: string };
-        setError(err.error ?? "Could not save follow preference.");
+        setError(err.error ?? t("followModal.errSave"));
         return;
       }
       setSaved(true);
       setOpen(false);
     } catch {
-      setError("Network error while saving preference.");
+      setError(t("followModal.errNetwork"));
     } finally {
       setSaving(false);
     }
@@ -108,7 +110,7 @@ export function FollowModal({
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
         <Button variant={saved ? "primary" : "secondary"}>
-          {saved ? "Following" : triggerLabel}
+          {saved ? t("followModal.following") : (triggerLabel ?? t("followModal.follow"))}
         </Button>
       </Dialog.Trigger>
       <Dialog.Portal>
@@ -117,16 +119,16 @@ export function FollowModal({
           <div className="flex items-start justify-between gap-4">
             <div>
               <Dialog.Title className="font-display text-2xl font-semibold text-text-primary">
-                Follow {waterBodyName}
+                {t("followModal.title", { name: waterBodyName })}
               </Dialog.Title>
               <Dialog.Description className="mt-1 text-sm text-text-secondary">
-                Choose notification channels and digest frequency.
+                {t("followModal.description")}
               </Dialog.Description>
             </div>
             <Dialog.Close asChild>
               <button
                 type="button"
-                aria-label="Close dialog"
+                aria-label={t("common.closeDialog")}
                 className="rounded-lg p-1.5 text-text-secondary hover:bg-bg-subtle hover:text-text-primary cursor-pointer"
               >
                 <X className="h-4 w-4" aria-hidden />
@@ -137,19 +139,17 @@ export function FollowModal({
           {!profile ? (
             <div className="mt-6 space-y-4">
               <p className="text-sm text-text-secondary">
-                Sign in with your EcoTrack account to follow{" "}
-                <strong className="text-text-primary">{waterBodyName}</strong>{" "}
-                and receive threshold alerts.
+                {t("followModal.signInPrompt", { name: waterBodyName })}
               </p>
               <div className="flex justify-end gap-3">
                 <Dialog.Close asChild>
-                  <Button variant="secondary">Cancel</Button>
+                  <Button variant="secondary">{t("common.cancel")}</Button>
                 </Dialog.Close>
                 <Link
                   href="/account"
                   className="inline-flex h-[42px] items-center justify-center rounded-lg bg-bg-brand px-5 text-sm font-medium text-text-on-brand hover:bg-bg-brand-strong transition-colors"
                 >
-                  Sign in
+                  {t("common.signIn")}
                 </Link>
               </div>
             </div>
@@ -158,16 +158,16 @@ export function FollowModal({
               <div className="mt-6 space-y-5">
                 <div className="space-y-3">
                   <h3 className="font-display text-base font-medium text-text-primary">
-                    Channels
+                    {t("notifications.channels")}
                   </h3>
                   <div className="flex flex-col gap-3">
                     <Checkbox
-                      label="Email alerts"
+                      label={t("notifications.emailAlerts")}
                       checked={emailAlerts}
                       onCheckedChange={(v) => setEmailAlerts(Boolean(v))}
                     />
                     <Checkbox
-                      label="In-site notifications"
+                      label={t("notifications.inSiteAlerts")}
                       checked={inSite}
                       onCheckedChange={(v) => setInSite(Boolean(v))}
                     />
@@ -176,16 +176,16 @@ export function FollowModal({
 
                 <div className="space-y-3">
                   <h3 className="font-display text-base font-medium text-text-primary">
-                    Digest frequency
+                    {t("notifications.digestFrequency")}
                   </h3>
                   <RadioGroup
                     value={digest}
                     onValueChange={(v) => setDigest(v === "daily" ? "daily" : "instant")}
-                    aria-label="Digest frequency"
+                    aria-label={t("notifications.digestFrequency")}
                     className="flex flex-col gap-3"
                   >
-                    <RadioItem value="instant" label="Instant alerts" />
-                    <RadioItem value="daily" label="Daily digest" />
+                    <RadioItem value="instant" label={t("notifications.instantAlerts")} />
+                    <RadioItem value="daily" label={t("notifications.dailyDigest")} />
                   </RadioGroup>
                 </div>
               </div>
@@ -205,20 +205,20 @@ export function FollowModal({
                       disabled={saving}
                       onClick={() => void handleUnfollow()}
                     >
-                      Unfollow
+                      {t("followModal.unfollow")}
                     </Button>
                   )}
                 </div>
                 <div className="flex gap-3">
                   <Dialog.Close asChild>
-                    <Button variant="secondary">Cancel</Button>
+                    <Button variant="secondary">{t("common.cancel")}</Button>
                   </Dialog.Close>
                   <Button
                     variant="primary"
                     loading={saving}
                     onClick={() => void handleSave()}
                   >
-                    {saving ? "Saving..." : "Save & follow"}
+                    {saving ? t("common.saving") : t("followModal.saveAndFollow")}
                   </Button>
                 </div>
               </div>
