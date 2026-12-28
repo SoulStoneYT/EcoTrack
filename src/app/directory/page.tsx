@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   AppShell,
   DataTable,
@@ -16,13 +17,35 @@ import {
 } from "@/frontend/components";
 import type { WaterBody } from "@/frontend/data/mock-ecotrack";
 
-export default function DirectoryPage() {
+type SourceFilter = "all" | "IoT + Satellite" | "Satellite only";
+
+function DirectoryContent() {
+  const searchParams = useSearchParams();
+  const initialQuery = searchParams.get("q") ?? "";
+  const rawSource = searchParams.get("source");
+  const initialSource: SourceFilter =
+    rawSource === "IoT + Satellite" || rawSource === "Satellite only"
+      ? rawSource
+      : "all";
+
   const [waterBodies, setWaterBodies] = React.useState<WaterBody[]>([]);
   const [loading, setLoading] = React.useState(true);
-  const [query, setQuery] = React.useState("");
-  const [sourceFilter, setSourceFilter] = React.useState<
-    "all" | "IoT + Satellite" | "Satellite only"
-  >("all");
+  const [query, setQuery] = React.useState(initialQuery);
+  const [sourceFilter, setSourceFilter] = React.useState<SourceFilter>(initialSource);
+
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (query.trim()) params.set("q", query.trim());
+    else params.delete("q");
+    if (sourceFilter !== "all") params.set("source", sourceFilter);
+    else params.delete("source");
+    const qs = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+    );
+  }, [query, sourceFilter]);
 
   React.useEffect(() => {
     let active = true;
@@ -182,5 +205,13 @@ export default function DirectoryPage() {
         )}
       </div>
     </AppShell>
+  );
+}
+
+export default function DirectoryPage() {
+  return (
+    <React.Suspense fallback={<div className="min-h-screen bg-bg-page" />}>
+      <DirectoryContent />
+    </React.Suspense>
   );
 }

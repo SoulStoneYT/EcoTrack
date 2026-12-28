@@ -98,9 +98,9 @@ function formatFullTime(iso: string): string {
 }
 
 function getDotColor(status: "good" | "warning" | "critical"): string {
-  if (status === "critical") return "#DC2626";
-  if (status === "warning") return "#D97706";
-  return "#0EA5E9";
+  if (status === "critical") return "var(--status-critical-fg)";
+  if (status === "warning") return "var(--status-warning-fg)";
+  return "var(--chart-line)";
 }
 
 export function ChartCard({
@@ -292,8 +292,8 @@ export function ChartCard({
           >
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#0EA5E9" stopOpacity={0.28} />
-                <stop offset="95%" stopColor="#0EA5E9" stopOpacity={0.02} />
+                <stop offset="5%" stopColor="var(--chart-line)" stopOpacity={0.28} />
+                <stop offset="95%" stopColor="var(--chart-line)" stopOpacity={0.02} />
               </linearGradient>
             </defs>
 
@@ -321,13 +321,13 @@ export function ChartCard({
 
             <ReferenceLine
               y={meta.limit}
-              stroke="#B91C1C"
+              stroke="var(--status-critical-fg)"
               strokeDasharray="5 4"
               strokeWidth={1.5}
               label={{
                 value: meta.limitLabel,
                 position: "insideTopRight",
-                fill: "#B91C1C",
+                fill: "var(--status-critical-fg)",
                 fontSize: 10,
                 fontWeight: 600,
               }}
@@ -385,10 +385,10 @@ export function ChartCard({
             <Area
               type="monotone"
               dataKey="value"
-              stroke="#0EA5E9"
+              stroke="var(--chart-line)"
               strokeWidth={2.5}
               fill={`url(#${gradientId})`}
-              activeDot={{ r: 6, stroke: "#FFFFFF", strokeWidth: 2 }}
+              activeDot={{ r: 6, stroke: "var(--bg-surface)", strokeWidth: 2 }}
               dot={(dotProps) => {
                 const { cx, cy, payload, index } = dotProps as {
                   cx?: number;
@@ -408,7 +408,7 @@ export function ChartCard({
                     cy={cy}
                     r={isPinned ? 6 : payload.pointStatus === "critical" ? 4.5 : 3}
                     fill={fill}
-                    stroke="#FFFFFF"
+                    stroke="var(--bg-surface)"
                     strokeWidth={isPinned ? 2.5 : 1.5}
                     className="cursor-pointer"
                   />

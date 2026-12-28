@@ -26,6 +26,8 @@ export const metadata: Metadata = {
     "Live ESP32 sensor readings, Sentinel-2 satellite observations, and plain-language water quality reports for local lakes, rivers, and reservoirs.",
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var m=document.cookie.match(/(?:^|; )ecotrack-theme=(dark|light)(?:;|$)/);var t=m?m[1]:(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');if(t==='dark'){document.documentElement.setAttribute('data-theme','dark');}else{document.documentElement.removeAttribute('data-theme');}}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -37,6 +39,9 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${plusJakartaSans.variable} ${dmSans.variable} ${firaCode.variable} h-full antialiased`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col bg-bg-page text-text-primary font-sans">
         <a
           href="#main-content"

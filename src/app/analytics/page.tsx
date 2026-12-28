@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useSearchParams } from "next/navigation";
 import { Download } from "lucide-react";
 import {
   AppShell,
@@ -16,11 +17,33 @@ import {
 import { ComparisonChartCard } from "@/frontend/components/domain/ComparisonChartCard";
 import type { WaterBody } from "@/frontend/data/mock-ecotrack";
 
-export default function AnalyticsPage() {
-  const [season, setSeason] = React.useState<"Monsoon" | "Winter" | "Summer">(
-    "Winter"
-  );
-  const [viewMode, setViewMode] = React.useState<"split" | "overlay">("overlay");
+type Season = "Monsoon" | "Winter" | "Summer";
+type ViewMode = "split" | "overlay";
+
+function AnalyticsContent() {
+  const searchParams = useSearchParams();
+  const rawSeason = searchParams.get("season");
+  const initialSeason: Season =
+    rawSeason === "Monsoon" || rawSeason === "Summer" ? rawSeason : "Winter";
+  const rawView = searchParams.get("view");
+  const initialView: ViewMode = rawView === "split" ? "split" : "overlay";
+
+  const [season, setSeason] = React.useState<Season>(initialSeason);
+  const [viewMode, setViewMode] = React.useState<ViewMode>(initialView);
+
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (season !== "Winter") params.set("season", season);
+    else params.delete("season");
+    if (viewMode !== "overlay") params.set("view", viewMode);
+    else params.delete("view");
+    const qs = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+    );
+  }, [season, viewMode]);
   const [waterBodies, setWaterBodies] = React.useState<WaterBody[]>([]);
   const [loading, setLoading] = React.useState(true);
 
@@ -210,5 +233,13 @@ export default function AnalyticsPage() {
         )}
       </div>
     </AppShell>
+  );
+}
+
+export default function AnalyticsPage() {
+  return (
+    <React.Suspense fallback={<div className="min-h-screen bg-bg-page" />}>
+      <AnalyticsContent />
+    </React.Suspense>
   );
 }

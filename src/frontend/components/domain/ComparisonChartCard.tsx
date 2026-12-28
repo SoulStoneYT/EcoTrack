@@ -143,10 +143,10 @@ export function ComparisonChartCard({
             />
             <ReferenceLine
               y={cfg.limit}
-              stroke="#B91C1C"
+              stroke="var(--status-critical-fg)"
               strokeDasharray="5 4"
               strokeWidth={1.5}
-              label={{ value: cfg.limitLabel, position: "insideTopRight", fill: "#B91C1C", fontSize: 10 }}
+              label={{ value: cfg.limitLabel, position: "insideTopRight", fill: "var(--status-critical-fg)", fontSize: 10 }}
             />
             <Tooltip
               contentStyle={{
@@ -167,7 +167,7 @@ export function ComparisonChartCard({
               type="monotone"
               dataKey="a"
               name={lakeA.name}
-              stroke="#059669"
+              stroke="var(--brand-accent)"
               strokeWidth={2.5}
               dot={{ r: 3 }}
               activeDot={{ r: 5 }}
@@ -177,7 +177,7 @@ export function ComparisonChartCard({
               type="monotone"
               dataKey="b"
               name={lakeB.name}
-              stroke="#0EA5E9"
+              stroke="var(--chart-line)"
               strokeWidth={2.5}
               dot={{ r: 3 }}
               activeDot={{ r: 5 }}

@@ -8,6 +8,7 @@ import {
   DataTable,
   DataTableSkeleton,
   FilterChip,
+  ImageLightbox,
   InspectorDrawerSkeleton,
   RemediationPlanPanel,
   StandardsComplianceCard,
@@ -71,13 +72,13 @@ export default function AdminQueuesPage() {
       setPlansByAlertId(
         (data.plansByAlertId ?? {}) as Record<string, RemediationPlanSummary>
       );
-      if (rows[0] && !selectedId) {
-        setSelectedId(rows[0].id);
+      if (rows[0]) {
+        setSelectedId((prev) => prev || rows[0].id);
       }
     } finally {
       setLoading(false);
     }
-  }, [selectedId]);
+  }, []);
 
   React.useEffect(() => {
     void loadQueue();
@@ -281,11 +282,13 @@ export default function AdminQueuesPage() {
 
               {selected.photoUrl && (
                 <div className="overflow-hidden rounded-lg border border-border-default">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <ImageLightbox
                     src={selected.photoUrl}
                     alt={`Community observation for ${selected.waterBody}`}
-                    className="max-h-52 w-full object-cover"
+                    title={selected.item}
+                    caption={`${selected.waterBody} · ${selected.time}`}
+                    imgClassName="max-h-52 w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                    triggerClassName="rounded-none"
                   />
                 </div>
               )}

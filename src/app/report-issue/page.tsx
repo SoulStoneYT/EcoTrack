@@ -9,6 +9,7 @@ import {
   Button,
   FilterChip,
   FormField,
+  ImageLightbox,
   SkeletonBadge,
   SkeletonBlock,
   SkeletonButton,
@@ -279,17 +280,24 @@ export default function CommunityReportFormPage() {
               />
               {photoPreview ? (
                 <div className="relative overflow-hidden rounded-lg border border-border-default bg-bg-page p-2">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <ImageLightbox
                     src={photoPreview}
                     alt="Selected observation preview"
-                    className="max-h-56 w-full rounded-md object-cover"
+                    title={photoFile?.name ?? "Observation preview"}
+                    caption={
+                      photoFile
+                        ? `${(photoFile.size / 1024).toFixed(0)} KB · Click outside or press Escape to close`
+                        : undefined
+                    }
+                    allowOpenOriginal={false}
+                    imgClassName="max-h-56 w-full rounded-md object-cover transition-transform duration-200 group-hover:scale-[1.01]"
+                    triggerClassName="rounded-md"
                   />
                   <button
                     type="button"
                     onClick={clearPhoto}
                     aria-label="Remove selected photo"
-                    className="absolute right-4 top-4 rounded-full bg-bg-brand/85 p-1.5 text-white hover:bg-bg-brand cursor-pointer"
+                    className="absolute right-4 top-4 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full bg-bg-chrome/90 text-text-on-chrome shadow-sm hover:bg-bg-chrome cursor-pointer"
                   >
                     <X className="h-4 w-4" aria-hidden />
                   </button>

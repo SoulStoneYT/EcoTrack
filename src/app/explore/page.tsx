@@ -15,13 +15,48 @@ import {
   WaterMap,
 } from "@/frontend/components";
 import type { WaterBody } from "@/frontend/data/mock-ecotrack";
+import type { MapLayerMode } from "@/frontend/components/domain/LeafletWaterMap";
 
-function ExploreContent({ initialQuery }: { initialQuery: string }) {
+type ExploreFilter = "all" | "good" | "iot" | "sat";
+
+function syncUrl(updates: Record<string, string>) {
+  if (typeof window === "undefined") return;
+  const params = new URLSearchParams(window.location.search);
+  for (const [k, v] of Object.entries(updates)) {
+    if (v) params.set(k, v);
+    else params.delete(k);
+  }
+  const qs = params.toString();
+  const next = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+  window.history.replaceState(null, "", next);
+}
+
+function ExploreContent({
+  initialQuery,
+  initialFilter,
+  initialLake,
+  initialMap,
+}: {
+  initialQuery: string;
+  initialFilter: ExploreFilter;
+  initialLake: string;
+  initialMap: MapLayerMode;
+}) {
   const [waterBodies, setWaterBodies] = React.useState<WaterBody[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [query, setQuery] = React.useState(initialQuery);
-  const [filter, setFilter] = React.useState<"all" | "good" | "iot" | "sat">("all");
-  const [selectedId, setSelectedId] = React.useState<string>("");
+  const [filter, setFilter] = React.useState<ExploreFilter>(initialFilter);
+  const [selectedId, setSelectedId] = React.useState<string>(initialLake);
+  const [mapLayer, setMapLayer] = React.useState<MapLayerMode>(initialMap);
+
+  React.useEffect(() => {
+    syncUrl({
+      q: query.trim(),
+      filter: filter === "all" ? "" : filter,
+      lake: selectedId,
+      map: mapLayer === "pins" ? "" : mapLayer,
+    });
+  }, [query, filter, selectedId, mapLayer]);
 
   React.useEffect(() => {
     let active = true;
@@ -31,7 +66,13 @@ function ExploreContent({ initialQuery }: { initialQuery: string }) {
         if (!active) return;
         const items = data.items ?? [];
         setWaterBodies(items);
-        if (items[0]) setSelectedId(items[0].id);
+        if (items[0]) {
+          setSelectedId((prev) =>
+            prev && items.some((w) => w.id === prev || w.slug === prev)
+              ? items.find((w) => w.id === prev || w.slug === prev)!.id
+              : items[0].id
+          );
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -165,6 +206,8 @@ function ExploreContent({ initialQuery }: { initialQuery: string }) {
             <WaterMap
               waterBodies={filtered}
               selectedId={selectedId}
+              layer={mapLayer}
+              onLayerChange={setMapLayer}
               onSelect={(wb) => setSelectedId(wb.id)}
               className="h-[340px] lg:h-full"
             />
@@ -182,7 +225,24 @@ function ExploreContent({ initialQuery }: { initialQuery: string }) {
 function ExploreWithParams() {
   const searchParams = useSearchParams();
   const q = searchParams.get("q") ?? "";
-  return <ExploreContent key={q} initialQuery={q} />;
+  const rawFilter = searchParams.get("filter");
+  const initialFilter: ExploreFilter =
+    rawFilter === "good" || rawFilter === "iot" || rawFilter === "sat"
+      ? rawFilter
+      : "all";
+  const initialLake = searchParams.get("lake") ?? "";
+  const rawMap = searchParams.get("map");
+  const initialMap: MapLayerMode =
+    rawMap === "heatmap" || rawMap === "satellite" ? rawMap : "pins";
+  return (
+    <ExploreContent
+      key={q}
+      initialQuery={q}
+      initialFilter={initialFilter}
+      initialLake={initialLake}
+      initialMap={initialMap}
+    />
+  );
 }
 
 export default function ExplorePage() {

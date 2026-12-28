@@ -288,7 +288,7 @@ export default function AdminWaterBodiesClient() {
         }}
       >
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-[#0F172A]/45 backdrop-blur-[1px]" />
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] backdrop-blur-[1px]" />
           <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 space-y-5 rounded-xl border border-border-default bg-bg-surface p-6 shadow-lg">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-start gap-3">

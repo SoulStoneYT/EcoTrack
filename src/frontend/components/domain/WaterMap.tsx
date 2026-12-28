@@ -39,6 +39,8 @@ export interface WaterMapProps {
   waterBodies: WaterBody[];
   selectedId?: string;
   initialLayer?: MapLayerMode;
+  layer?: MapLayerMode;
+  onLayerChange?: (layer: MapLayerMode) => void;
   onSelect?: (waterBody: WaterBody) => void;
   className?: string;
 }
@@ -47,10 +49,17 @@ export function WaterMap({
   waterBodies,
   selectedId = "wb-powai",
   initialLayer = "pins",
+  layer,
+  onLayerChange,
   onSelect,
   className = "",
 }: WaterMapProps) {
-  const [layerMode, setLayerMode] = React.useState<MapLayerMode>(initialLayer);
+  const [internalLayer, setInternalLayer] = React.useState<MapLayerMode>(initialLayer);
+  const layerMode = layer ?? internalLayer;
+  const setLayerMode = (next: MapLayerMode) => {
+    if (layer === undefined) setInternalLayer(next);
+    onLayerChange?.(next);
+  };
 
   return (
     <div

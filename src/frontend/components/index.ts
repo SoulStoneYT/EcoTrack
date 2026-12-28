@@ -2,6 +2,7 @@ export * from "./ui/Button";
 export * from "./ui/StatusBadge";
 export * from "./ui/Chips";
 export * from "./ui/Inputs";
+export * from "./ui/ImageLightbox";
 export * from "./ui/PasswordField";
 export * from "./ui/PasswordStrengthMeter";
 export * from "./ui/GoogleSignInButton";

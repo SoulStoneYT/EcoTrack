@@ -172,5 +172,11 @@ export default function LeafletWaterMap({
     }
   }, [waterBodies, selectedId, layerMode, onSelect]);
 
-  return <div ref={containerRef} className="h-full w-full min-h-[220px]" />;
+  return (
+    <div
+      ref={containerRef}
+      data-map-layer={layerMode}
+      className="h-full w-full min-h-[220px]"
+    />
+  );
 }

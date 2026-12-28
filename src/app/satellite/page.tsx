@@ -13,6 +13,7 @@ import {
   AppShell,
   Button,
   FilterChip,
+  ImageLightbox,
   ListRowSkeleton,
   SkeletonBlock,
   SkeletonRegion,
@@ -322,14 +323,24 @@ export default function SatellitePage() {
                   {loadedImageUrl !== activeImageUrl && (
                     <SkeletonBlock className="absolute inset-0 aspect-[16/10] w-full rounded-none" />
                   )}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <ImageLightbox
                     key={`${activeObs?.waterBodyId}-${activeObs?.acquiredDate}-${layer}-${activeImageUrl}`}
                     src={activeImageUrl}
                     alt={`${activeObs?.waterBodyName ?? "Water body"} ${layer} Sentinel-2 overlay`}
+                    title={`${activeObs?.waterBodyName ?? "Water body"} · ${layer}`}
+                    caption={
+                      activeObs
+                        ? `${activeObs.acquiredLabel} · ${activeObs.waterExtentHa}${
+                            activeMetricVal !== null
+                              ? ` · ${shortLayerLabel}: ${activeMetricVal.toFixed(3)}`
+                              : ""
+                          }`
+                        : undefined
+                    }
                     onLoad={() => setLoadedImageUrl(activeImageUrl)}
                     onError={() => setLoadedImageUrl(activeImageUrl)}
-                    className={`aspect-[16/10] w-full bg-[#0F172A]/5 object-contain transition-opacity duration-200 ${
+                    triggerClassName="rounded-none"
+                    imgClassName={`aspect-[16/10] w-full bg-[#0F172A]/5 object-contain transition-opacity duration-200 ${
                       loadedImageUrl === activeImageUrl ? "opacity-100" : "opacity-0"
                     }`}
                   />

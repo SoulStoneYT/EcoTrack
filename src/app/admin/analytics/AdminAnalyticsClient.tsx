@@ -121,7 +121,7 @@ export default function AdminUserAnalyticsPage() {
             </h1>
             <p className="mt-1 text-sm text-text-secondary">
               Privacy-first website visits, top water bodies, device splits, and
-              citizen engagement (zero cookies or PII).
+              citizen engagement (no tracking cookies or PII).
             </p>
           </div>
           <Button
@@ -419,7 +419,7 @@ export default function AdminUserAnalyticsPage() {
                   {summary ? summary.liveTrackedViews.toLocaleString() : "—"}
                 </strong>
               </span>
-              <span>Source: Supabase page_views (no cookies or PII)</span>
+              <span>Source: Supabase page_views (no tracking cookies or PII)</span>
             </div>
           </div>
 

@@ -87,7 +87,7 @@ export const PasswordField = React.forwardRef<HTMLInputElement, PasswordFieldPro
               "focus:outline-none",
               error
                 ? "border-2 border-[#EF4444] shadow-[0_0_0_3px_rgba(239,68,68,0.12)]"
-                : "border border-border-default hover:border-text-primary focus:border-2 focus:border-text-primary focus:shadow-[0_0_0_3px_rgba(15,23,42,0.10)]",
+                : "border border-border-default hover:border-text-primary focus:border-2 focus:border-text-primary focus:shadow-[0_0_0_3px_var(--focus-ring)]",
             ].join(" ")}
             {...props}
           />

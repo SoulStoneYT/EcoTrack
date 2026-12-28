@@ -66,6 +66,7 @@ const FOOTER_RESOURCE_LINKS = [
   { href: "/report-issue", label: "Report an issue" },
   { href: "/methods", label: "Methods & glossary" },
   { href: "/settings/notifications", label: "Notification settings" },
+  { href: "/privacy", label: "Privacy & cookies" },
 ];
 
 const DARK_FOCUS =
@@ -143,11 +144,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [pathname]);
 
   const toggleTheme = () => {
-    if (dark) {
-      document.documentElement.removeAttribute("data-theme");
-    } else {
+    const nextTheme = dark ? "light" : "dark";
+    if (nextTheme === "dark") {
       document.documentElement.setAttribute("data-theme", "dark");
+    } else {
+      document.documentElement.removeAttribute("data-theme");
     }
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `ecotrack-theme=${nextTheme}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
   };
 
   const isMoreActive = MORE_MENU_LINKS.some((item) => {
@@ -162,11 +166,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-bg-page text-text-primary">
       {/* Top App Bar (Mobile 56px / Tablet+Desktop 64px) */}
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-bg-brand text-text-on-brand">
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-bg-chrome text-text-on-chrome">
         <div className="mx-auto flex min-h-14 max-w-[1280px] flex-wrap items-center justify-between gap-2 px-4 py-2 md:min-h-16 md:flex-nowrap md:gap-4 md:px-6 md:py-0 xl:px-20">
           <Link
             href="/"
-            className={`flex min-h-[44px] min-w-0 items-center gap-2.5 font-display text-lg font-bold tracking-tight text-text-on-brand ${DARK_FOCUS}`}
+            className={`flex min-h-[44px] min-w-0 items-center gap-2.5 font-display text-lg font-bold tracking-tight text-text-on-chrome ${DARK_FOCUS}`}
           >
             <span
               className="h-6 w-6 shrink-0 rounded-full bg-brand-accent"
@@ -240,7 +244,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
 
       {/* Site-Wide Footer (Mobile + Tablet + Desktop) */}
-      <footer className="bg-bg-brand pb-[calc(5.5rem+env(safe-area-inset-bottom))] text-text-on-brand md:pb-8">
+      <footer className="border-t border-white/10 bg-bg-chrome pb-[calc(5.5rem+env(safe-area-inset-bottom))] text-text-on-chrome md:pb-8">
         <div className="mx-auto max-w-[1280px] space-y-6 px-4 py-8 md:px-6 xl:px-20">
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr]">
             <div className="space-y-2">
@@ -334,7 +338,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </Dialog.Trigger>
           <Dialog.Portal>
-            <Dialog.Overlay className="fixed inset-0 z-50 bg-[#0F172A]/45 backdrop-blur-[1px] md:hidden" />
+            <Dialog.Overlay className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] backdrop-blur-[1px] md:hidden" />
             <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto rounded-t-2xl border-t border-border-default bg-bg-surface p-4 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-lg md:hidden">
               <div className="mb-3 flex items-center justify-between gap-2 px-1">
                 <Dialog.Title className="font-display text-lg font-semibold text-text-primary">

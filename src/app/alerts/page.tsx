@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   AlertCard,
   AlertCardSkeleton,
@@ -21,8 +22,26 @@ import type {
   RemediationStep,
 } from "@/frontend/data/mock-ecotrack";
 
-export default function AlertsPage() {
-  const [filter, setFilter] = React.useState<"all" | "unread" | "recovery">("all");
+type AlertFilter = "all" | "unread" | "recovery";
+
+function AlertsContent() {
+  const searchParams = useSearchParams();
+  const rawFilter = searchParams.get("filter");
+  const initialFilter: AlertFilter =
+    rawFilter === "unread" || rawFilter === "recovery" ? rawFilter : "all";
+  const [filter, setFilter] = React.useState<AlertFilter>(initialFilter);
+
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (filter !== "all") params.set("filter", filter);
+    else params.delete("filter");
+    const qs = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+    );
+  }, [filter]);
   const [alerts, setAlerts] = React.useState<AlertItem[]>([]);
   const [checks, setChecks] = React.useState<ComplianceCheck[]>([]);
   const [plan, setPlan] = React.useState<RemediationStep[]>([]);
@@ -128,5 +147,13 @@ export default function AlertsPage() {
         )}
       </div>
     </AppShell>
+  );
+}
+
+export default function AlertsPage() {
+  return (
+    <React.Suspense fallback={<div className="min-h-screen bg-bg-page" />}>
+      <AlertsContent />
+    </React.Suspense>
   );
 }
