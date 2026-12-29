@@ -25,6 +25,7 @@ export function FollowModal({
   const [open, setOpen] = React.useState(false);
   const [emailAlerts, setEmailAlerts] = React.useState(true);
   const [inSite, setInSite] = React.useState(true);
+  const [telegramAlerts, setTelegramAlerts] = React.useState(true);
   const [digest, setDigest] = React.useState<"instant" | "daily">("instant");
   const [saved, setSaved] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
@@ -35,16 +36,29 @@ export function FollowModal({
     let active = true;
     fetch("/api/follows")
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { items?: { water_body_id: string; email_alerts: boolean; in_site_alerts: boolean; digest_frequency: "instant" | "daily" }[] } | null) => {
-        if (!active || !data?.items) return;
-        const match = data.items.find((f) => f.water_body_id === waterBodyId);
-        if (match) {
-          setSaved(true);
-          setEmailAlerts(match.email_alerts);
-          setInSite(match.in_site_alerts);
-          setDigest(match.digest_frequency);
+      .then(
+        (
+          data: {
+            items?: {
+              water_body_id: string;
+              email_alerts: boolean;
+              in_site_alerts: boolean;
+              telegram_alerts?: boolean;
+              digest_frequency: "instant" | "daily";
+            }[];
+          } | null
+        ) => {
+          if (!active || !data?.items) return;
+          const match = data.items.find((f) => f.water_body_id === waterBodyId);
+          if (match) {
+            setSaved(true);
+            setEmailAlerts(match.email_alerts);
+            setInSite(match.in_site_alerts);
+            setTelegramAlerts(match.telegram_alerts ?? true);
+            setDigest(match.digest_frequency);
+          }
         }
-      })
+      )
       .catch(() => {});
     return () => {
       active = false;
@@ -71,6 +85,7 @@ export function FollowModal({
           waterBodyId,
           emailAlerts,
           inSiteAlerts: inSite,
+          telegramAlerts,
           digestFrequency: digest,
         }),
       });
@@ -170,6 +185,11 @@ export function FollowModal({
                       label={t("notifications.inSiteAlerts")}
                       checked={inSite}
                       onCheckedChange={(v) => setInSite(Boolean(v))}
+                    />
+                    <Checkbox
+                      label={t("notifications.telegramAlerts")}
+                      checked={telegramAlerts}
+                      onCheckedChange={(v) => setTelegramAlerts(Boolean(v))}
                     />
                   </div>
                 </div>

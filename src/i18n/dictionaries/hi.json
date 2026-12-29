@@ -511,7 +511,21 @@
     "errNetwork": "प्राथमिकताएँ सहेजते समय नेटवर्क त्रुटि हुई।",
     "telegramChannelTitle": "सार्वजनिक Telegram अलर्ट चैनल",
     "telegramChannelDesc": "बिना EcoTrack खाते के सीधे अपने Telegram ऐप पर तत्काल जल गुणवत्ता चेतावनी, रिकवरी अपडेट और स्वीकृत सुधार सलाह पाएँ।",
-    "telegramChannelBtn": "Telegram पर @EcoTrackk से जुड़ें"
+    "telegramChannelBtn": "Telegram पर @EcoTrackk से जुड़ें",
+    "telegramAlerts": "Telegram DM अलर्ट",
+    "telegramBotTitle": "व्यक्तिगत Telegram बॉट (डायरेक्ट अलर्ट)",
+    "telegramBotDesc": "फ़ॉलो की गई झीलों के व्यक्तिगत अलर्ट, दैनिक सारांश और /status व /alerts कमांड पाने के लिए अपना खाता जोड़ें।",
+    "telegramConnected": "Telegram से जुड़ा हुआ",
+    "telegramConnectBtn": "Telegram बॉट जोड़ें",
+    "telegramOpenBotBtn": "Telegram में {bot} खोलें",
+    "telegramRefreshBtn": "मैंने Start दबा दिया — रीफ़्रेश करें",
+    "telegramUnlinkBtn": "डिस्कनेक्ट करें",
+    "telegramNotConfigured": "इस एनवायरनमेंट में व्यक्तिगत बॉट लिंकिंग अभी चालू नहीं है। आप ऊपर सार्वजनिक चैनल से जुड़ सकते हैं।",
+    "telegramLinkReady": "वन-टाइम लिंक तैयार है (10 मिनट के लिए मान्य)। Telegram में खोलें और Start दबाएँ।",
+    "telegramLinkedNotice": "Telegram बॉट सफलतापूर्वक जुड़ गया।",
+    "telegramUnlinkedNotice": "Telegram बॉट डिस्कनेक्ट हो गया।",
+    "telegramLinkErr": "Telegram लिंक तैयार नहीं हो सका।",
+    "telegramUnlinkErr": "Telegram डिस्कनेक्ट नहीं हो सका।"
   },
   "followModal": {
     "follow": "फ़ॉलो करें",

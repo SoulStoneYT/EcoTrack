@@ -3,6 +3,9 @@ import {
   broadcastTelegramAlert,
   broadcastTelegramPlanApproval,
   broadcastTelegramRecovery,
+  sendTelegramUserAlert,
+  sendTelegramUserDigest,
+  sendTelegramUserPlanApproval,
 } from "@/backend/services/telegram";
 
 /**
@@ -95,20 +98,48 @@ interface ResolvedRecipient {
   digestFrequency: "instant" | "daily";
 }
 
+interface ResolvedTelegramRecipient {
+  userId: string;
+  chatId: string;
+  language: string;
+  digestFrequency: "instant" | "daily";
+}
+
+async function disableBlockedTelegramChat(userId: string) {
+  try {
+    const supabase = createAdminClient();
+    await supabase
+      .from("notification_preferences")
+      .update({
+        telegram_enabled: false,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("user_id", userId);
+  } catch {
+    // Non-fatal
+  }
+}
+
 async function resolveWaterBodyRecipients(
   waterBodyId: string,
   mode: "instant" | "all"
-): Promise<{ totalFollowers: number; emailRecipients: ResolvedRecipient[] }> {
+): Promise<{
+  totalFollowers: number;
+  emailRecipients: ResolvedRecipient[];
+  telegramRecipients: ResolvedTelegramRecipient[];
+}> {
   const supabase = createAdminClient();
 
   const { data: follows } = await supabase
     .from("followed_water_bodies")
-    .select("user_id, email_alerts, in_site_alerts, digest_frequency")
+    .select(
+      "user_id, email_alerts, in_site_alerts, telegram_alerts, digest_frequency"
+    )
     .eq("water_body_id", waterBodyId);
 
   const rows = follows ?? [];
   if (rows.length === 0) {
-    return { totalFollowers: 0, emailRecipients: [] };
+    return { totalFollowers: 0, emailRecipients: [], telegramRecipients: [] };
   }
 
   const userIds = rows.map((f) => f.user_id);
@@ -116,9 +147,11 @@ async function resolveWaterBodyRecipients(
   const [{ data: prefs }, { data: profiles }] = await Promise.all([
     supabase
       .from("notification_preferences")
-      .select("user_id, email_enabled, digest_frequency")
+      .select(
+        "user_id, email_enabled, telegram_enabled, telegram_chat_id, digest_frequency"
+      )
       .in("user_id", userIds),
-    supabase.from("profiles").select("id, email").in("id", userIds),
+    supabase.from("profiles").select("id, email, language").in("id", userIds),
   ]);
 
   const prefMap = new Map(
@@ -126,24 +159,29 @@ async function resolveWaterBodyRecipients(
       p.user_id,
       {
         emailEnabled: Boolean(p.email_enabled),
+        telegramEnabled: Boolean(p.telegram_enabled),
+        telegramChatId: p.telegram_chat_id?.trim() || null,
         digestFrequency: (p.digest_frequency === "daily" ? "daily" : "instant") as
           | "instant"
           | "daily",
       },
     ])
   );
-  const emailMap = new Map(
-    (profiles ?? []).map((p) => [p.id, p.email?.trim() ?? ""])
+  const profileMap = new Map(
+    (profiles ?? []).map((p) => [
+      p.id,
+      {
+        email: p.email?.trim() ?? "",
+        language: p.language ?? "English",
+      },
+    ])
   );
 
   const emailRecipients: ResolvedRecipient[] = [];
+  const telegramRecipients: ResolvedTelegramRecipient[] = [];
 
   for (const f of rows) {
-    if (!f.email_alerts) continue;
     const globalPref = prefMap.get(f.user_id);
-    // Respect global email opt-out when a preferences row exists
-    if (globalPref && !globalPref.emailEnabled) continue;
-
     const effectiveDigest: "instant" | "daily" =
       f.digest_frequency === "daily" || globalPref?.digestFrequency === "daily"
         ? "daily"
@@ -151,17 +189,34 @@ async function resolveWaterBodyRecipients(
 
     if (mode === "instant" && effectiveDigest !== "instant") continue;
 
-    const email = emailMap.get(f.user_id);
-    if (!email || !email.includes("@")) continue;
+    const prof = profileMap.get(f.user_id);
 
-    emailRecipients.push({
-      userId: f.user_id,
-      email,
-      digestFrequency: effectiveDigest,
-    });
+    if (f.email_alerts && (!globalPref || globalPref.emailEnabled)) {
+      const email = prof?.email ?? "";
+      if (email && email.includes("@")) {
+        emailRecipients.push({
+          userId: f.user_id,
+          email,
+          digestFrequency: effectiveDigest,
+        });
+      }
+    }
+
+    if (
+      f.telegram_alerts !== false &&
+      globalPref?.telegramEnabled &&
+      globalPref.telegramChatId
+    ) {
+      telegramRecipients.push({
+        userId: f.user_id,
+        chatId: globalPref.telegramChatId,
+        language: prof?.language ?? "English",
+        digestFrequency: effectiveDigest,
+      });
+    }
   }
 
-  return { totalFollowers: rows.length, emailRecipients };
+  return { totalFollowers: rows.length, emailRecipients, telegramRecipients };
 }
 
 export async function notifyFollowersOnPlanApproval(params: {
@@ -170,17 +225,23 @@ export async function notifyFollowersOnPlanApproval(params: {
   waterBodySlug?: string;
   planId: string;
   summary: string;
-}): Promise<{ notifiedCount: number; emailsSent: number; telegramSent: boolean }> {
+}): Promise<{
+  notifiedCount: number;
+  emailsSent: number;
+  telegramSent: boolean;
+  telegramDmsSent: number;
+}> {
   const supabase = createAdminClient();
-  const [{ totalFollowers, emailRecipients }, tgResult] = await Promise.all([
-    resolveWaterBodyRecipients(params.waterBodyId, "all"),
-    broadcastTelegramPlanApproval({
-      waterBodyName: params.waterBodyName,
-      waterBodySlug: params.waterBodySlug,
-      planId: params.planId,
-      summary: params.summary,
-    }),
-  ]);
+  const [{ totalFollowers, emailRecipients, telegramRecipients }, tgResult] =
+    await Promise.all([
+      resolveWaterBodyRecipients(params.waterBodyId, "all"),
+      broadcastTelegramPlanApproval({
+        waterBodyName: params.waterBodyName,
+        waterBodySlug: params.waterBodySlug,
+        planId: params.planId,
+        summary: params.summary,
+      }),
+    ]);
 
   let emailsSent = 0;
   for (const rec of emailRecipients.slice(0, 25)) {
@@ -198,9 +259,23 @@ export async function notifyFollowersOnPlanApproval(params: {
     if (ok) emailsSent += 1;
   }
 
-  if (totalFollowers > 0 || tgResult.ok) {
+  let telegramDmsSent = 0;
+  for (const rec of telegramRecipients.slice(0, 50)) {
+    const res = await sendTelegramUserPlanApproval({
+      chatId: rec.chatId,
+      language: rec.language,
+      waterBodyName: params.waterBodyName,
+      waterBodySlug: params.waterBodySlug,
+      planId: params.planId,
+      summary: params.summary,
+    });
+    if (res.ok) telegramDmsSent += 1;
+    else if (res.blocked) await disableBlockedTelegramChat(rec.userId);
+  }
+
+  if (totalFollowers > 0 || tgResult.ok || telegramDmsSent > 0) {
     await supabase.from("audit_events").insert({
-      event: `Notified ${totalFollowers} follower(s) (${emailsSent} email(s)${tgResult.ok ? ", Telegram posted" : ""})`,
+      event: `Notified ${totalFollowers} follower(s) (${emailsSent} email(s)${telegramDmsSent > 0 ? `, ${telegramDmsSent} Telegram DM(s)` : ""}${tgResult.ok ? ", channel posted" : ""})`,
       target: params.planId,
       actor: "Notification Dispatch",
       severity: "info",
@@ -214,7 +289,12 @@ export async function notifyFollowersOnPlanApproval(params: {
     });
   }
 
-  return { notifiedCount: totalFollowers, emailsSent, telegramSent: tgResult.ok };
+  return {
+    notifiedCount: totalFollowers,
+    emailsSent,
+    telegramSent: tgResult.ok,
+    telegramDmsSent,
+  };
 }
 
 /**
@@ -253,18 +333,19 @@ export async function notifyFollowersOnAlert(params: {
   }
 
   const supabase = createAdminClient();
-  const [{ totalFollowers, emailRecipients }, tgResult] = await Promise.all([
-    resolveWaterBodyRecipients(params.waterBodyId, "instant"),
-    broadcastTelegramAlert({
-      waterBodyName: params.waterBodyName,
-      waterBodySlug: params.waterBodySlug,
-      severity: params.severity,
-      title: params.title,
-      body: params.body,
-      wqi: params.wqi,
-      breachedParameters: params.breachedParameters,
-    }),
-  ]);
+  const [{ totalFollowers, emailRecipients, telegramRecipients }, tgResult] =
+    await Promise.all([
+      resolveWaterBodyRecipients(params.waterBodyId, "instant"),
+      broadcastTelegramAlert({
+        waterBodyName: params.waterBodyName,
+        waterBodySlug: params.waterBodySlug,
+        severity: params.severity,
+        title: params.title,
+        body: params.body,
+        wqi: params.wqi,
+        breachedParameters: params.breachedParameters,
+      }),
+    ]);
 
   let emailsSent = 0;
   const tag = params.severity === "critical" ? "CRITICAL" : "WARNING";
@@ -285,9 +366,26 @@ export async function notifyFollowersOnAlert(params: {
     if (ok) emailsSent += 1;
   }
 
-  if (emailsSent > 0 || tgResult.ok) {
+  let telegramDmsSent = 0;
+  for (const rec of telegramRecipients.slice(0, 50)) {
+    const res = await sendTelegramUserAlert({
+      chatId: rec.chatId,
+      language: rec.language,
+      waterBodyName: params.waterBodyName,
+      waterBodySlug: params.waterBodySlug,
+      severity: params.severity,
+      title: params.title,
+      body: params.body,
+      wqi: params.wqi,
+      breachedParameters: params.breachedParameters,
+    });
+    if (res.ok) telegramDmsSent += 1;
+    else if (res.blocked) await disableBlockedTelegramChat(rec.userId);
+  }
+
+  if (emailsSent > 0 || telegramDmsSent > 0 || tgResult.ok) {
     await supabase.from("audit_events").insert({
-      event: `Instant alert sent (${emailsSent} email(s)${tgResult.ok ? ", Telegram posted" : ""})`,
+      event: `Instant alert sent (${emailsSent} email(s)${telegramDmsSent > 0 ? `, ${telegramDmsSent} Telegram DM(s)` : ""}${tgResult.ok ? ", channel posted" : ""})`,
       target: params.alertId,
       actor: "Notification Dispatch",
       severity: params.severity,
@@ -316,7 +414,7 @@ export async function notifyChannelOnRecovery(params: {
   return { telegramSent: tgResult.ok };
 }
 
-/** Sends a single 24-hour alert digest email to each subscriber with `digest_frequency = 'daily'`. */
+/** Sends a single 24-hour alert digest email and/or Telegram DM to each subscriber with `digest_frequency = 'daily'`. */
 export async function sendDailyDigestEmails(actorLabel = "Daily Digest Cron") {
   const supabase = createAdminClient();
   const sinceIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
@@ -325,8 +423,9 @@ export async function sendDailyDigestEmails(actorLabel = "Daily Digest Cron") {
     await Promise.all([
       supabase
         .from("followed_water_bodies")
-        .select("user_id, water_body_id, email_alerts, digest_frequency")
-        .eq("email_alerts", true),
+        .select(
+          "user_id, water_body_id, email_alerts, telegram_alerts, digest_frequency"
+        ),
       supabase
         .from("alerts")
         .select("water_body_id, severity, category, title, created_at")
@@ -339,40 +438,66 @@ export async function sendDailyDigestEmails(actorLabel = "Daily Digest Cron") {
   const alertRows = recentAlerts ?? [];
 
   if (followRows.length === 0 || alertRows.length === 0) {
-    return { ok: true as const, status: 200, emailsSent: 0, recipientsChecked: 0 };
+    return {
+      ok: true as const,
+      status: 200,
+      emailsSent: 0,
+      telegramDigestsSent: 0,
+      recipientsChecked: 0,
+    };
   }
 
   const userIds = Array.from(new Set(followRows.map((f) => f.user_id)));
   const [{ data: prefs }, { data: profiles }] = await Promise.all([
     supabase
       .from("notification_preferences")
-      .select("user_id, email_enabled, digest_frequency")
+      .select(
+        "user_id, email_enabled, telegram_enabled, telegram_chat_id, digest_frequency"
+      )
       .in("user_id", userIds),
-    supabase.from("profiles").select("id, email").in("id", userIds),
+    supabase.from("profiles").select("id, email, language").in("id", userIds),
   ]);
 
   const prefMap = new Map((prefs ?? []).map((p) => [p.user_id, p]));
-  const emailMap = new Map(
-    (profiles ?? []).map((p) => [p.id, p.email?.trim() ?? ""])
+  const profileMap = new Map(
+    (profiles ?? []).map((p) => [
+      p.id,
+      { email: p.email?.trim() ?? "", language: p.language ?? "English" },
+    ])
   );
   const wbNameMap = new Map((waterBodies ?? []).map((w) => [w.id, w.name]));
 
-  // Group daily-digest follows by user
-  const lakesByUser = new Map<string, Set<string>>();
+  const emailLakesByUser = new Map<string, Set<string>>();
+  const tgLakesByUser = new Map<string, Set<string>>();
+
   for (const f of followRows) {
     const globalPref = prefMap.get(f.user_id);
-    if (globalPref && !globalPref.email_enabled) continue;
     const isDaily =
       f.digest_frequency === "daily" || globalPref?.digest_frequency === "daily";
     if (!isDaily) continue;
 
-    if (!lakesByUser.has(f.user_id)) lakesByUser.set(f.user_id, new Set());
-    lakesByUser.get(f.user_id)!.add(f.water_body_id);
+    if (f.email_alerts && (!globalPref || globalPref.email_enabled)) {
+      if (!emailLakesByUser.has(f.user_id)) {
+        emailLakesByUser.set(f.user_id, new Set());
+      }
+      emailLakesByUser.get(f.user_id)!.add(f.water_body_id);
+    }
+
+    if (
+      f.telegram_alerts !== false &&
+      globalPref?.telegram_enabled &&
+      globalPref?.telegram_chat_id
+    ) {
+      if (!tgLakesByUser.has(f.user_id)) {
+        tgLakesByUser.set(f.user_id, new Set());
+      }
+      tgLakesByUser.get(f.user_id)!.add(f.water_body_id);
+    }
   }
 
   let emailsSent = 0;
-  for (const [userId, wbSet] of lakesByUser.entries()) {
-    const to = emailMap.get(userId);
+  for (const [userId, wbSet] of emailLakesByUser.entries()) {
+    const to = profileMap.get(userId)?.email ?? "";
     if (!to || !to.includes("@")) continue;
 
     const matching = alertRows.filter((a) => wbSet.has(a.water_body_id));
@@ -398,17 +523,47 @@ export async function sendDailyDigestEmails(actorLabel = "Daily Digest Cron") {
     if (ok) emailsSent += 1;
   }
 
+  let telegramDigestsSent = 0;
+  for (const [userId, wbSet] of tgLakesByUser.entries()) {
+    const pref = prefMap.get(userId);
+    const chatId = pref?.telegram_chat_id?.trim();
+    if (!chatId) continue;
+
+    const matching = alertRows.filter((a) => wbSet.has(a.water_body_id));
+    if (matching.length === 0) continue;
+
+    const items = matching.slice(0, 15).map((a) => ({
+      badge: a.category === "recovery" ? "RECOVERY" : a.severity.toUpperCase(),
+      lake: wbNameMap.get(a.water_body_id) ?? a.water_body_id,
+      title: a.title,
+    }));
+
+    const res = await sendTelegramUserDigest({
+      chatId,
+      language: profileMap.get(userId)?.language ?? "English",
+      items,
+    });
+    if (res.ok) telegramDigestsSent += 1;
+    else if (res.blocked) await disableBlockedTelegramChat(userId);
+  }
+
   await supabase.from("audit_events").insert({
-    event: `Daily digest completed (${emailsSent} email(s) sent)`,
+    event: `Daily digest completed (${emailsSent} email(s), ${telegramDigestsSent} Telegram DM(s))`,
     target: "daily-digest",
     actor: actorLabel,
     severity: "info",
   });
 
+  const allChecked = new Set([
+    ...emailLakesByUser.keys(),
+    ...tgLakesByUser.keys(),
+  ]);
+
   return {
     ok: true as const,
     status: 200,
     emailsSent,
-    recipientsChecked: lakesByUser.size,
+    telegramDigestsSent,
+    recipientsChecked: allChecked.size,
   };
 }

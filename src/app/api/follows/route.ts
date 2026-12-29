@@ -10,7 +10,9 @@ export async function GET() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("followed_water_bodies")
-    .select("water_body_id, email_alerts, in_site_alerts, digest_frequency, created_at")
+    .select(
+      "water_body_id, email_alerts, in_site_alerts, telegram_alerts, digest_frequency, created_at"
+    )
     .eq("user_id", gate.auth.userId);
 
   if (error) {
@@ -30,6 +32,7 @@ export async function POST(req: Request) {
       waterBodyId?: string;
       emailAlerts?: boolean;
       inSiteAlerts?: boolean;
+      telegramAlerts?: boolean;
       digestFrequency?: "instant" | "daily";
     };
 
@@ -47,11 +50,14 @@ export async function POST(req: Request) {
           water_body_id: body.waterBodyId,
           email_alerts: body.emailAlerts ?? true,
           in_site_alerts: body.inSiteAlerts ?? true,
+          telegram_alerts: body.telegramAlerts ?? true,
           digest_frequency: digest,
         },
         { onConflict: "user_id,water_body_id" }
       )
-      .select("water_body_id, email_alerts, in_site_alerts, digest_frequency")
+      .select(
+        "water_body_id, email_alerts, in_site_alerts, telegram_alerts, digest_frequency"
+      )
       .single();
 
     if (error) {

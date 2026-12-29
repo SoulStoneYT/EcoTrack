@@ -1,14 +1,45 @@
+import crypto from "crypto";
+
 /**
- * Telegram Bot API helper for Phase 1 public/ops channel broadcasts.
+ * Telegram Bot API helper for public/ops channel broadcasts and per-user bot DMs.
  * Uses native `fetch` with HTML parse mode — no extra npm dependency required.
- * Never logs or exposes `TELEGRAM_BOT_TOKEN`.
+ * Never logs or exposes `TELEGRAM_BOT_TOKEN` or `TELEGRAM_WEBHOOK_SECRET`.
  */
+
+export type TelegramLang = "English" | "हिन्दी" | "मराठी";
 
 export interface TelegramSendResult {
   ok: boolean;
   skipped?: boolean;
+  blocked?: boolean;
   messageId?: number;
   error?: string;
+}
+
+export function getBotUsername(): string | null {
+  const raw = process.env.TELEGRAM_BOT_USERNAME?.trim();
+  if (!raw) return null;
+  return raw.replace(/^@+/, "") || null;
+}
+
+export function getWebhookSecret(): string | null {
+  const raw = process.env.TELEGRAM_WEBHOOK_SECRET?.trim();
+  return raw || null;
+}
+
+export function hashTelegramLinkToken(rawToken: string): string {
+  return crypto.createHash("sha256").update(rawToken, "utf8").digest("hex");
+}
+
+export function verifyTelegramWebhookSecret(
+  headerValue: string | null
+): boolean {
+  const expected = getWebhookSecret();
+  if (!expected || !headerValue) return false;
+  const a = Buffer.from(headerValue.trim(), "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
 }
 
 export function escapeTelegramHtml(input: string): string {
@@ -93,9 +124,14 @@ export async function sendTelegramMessage(params: {
     } | null;
 
     if (!res.ok || !json?.ok) {
+      const desc = json?.description ?? `Telegram API returned HTTP ${res.status}`;
+      const blocked =
+        res.status === 403 ||
+        /blocked by the user|chat not found|user is deactivated/i.test(desc);
       return {
         ok: false,
-        error: json?.description ?? `Telegram API returned HTTP ${res.status}`,
+        blocked,
+        error: desc,
       };
     }
 
@@ -383,9 +419,14 @@ export async function deleteTelegramMessage(params: {
     } | null;
 
     if (!res.ok || !json?.ok) {
+      const desc = json?.description ?? `Telegram API returned HTTP ${res.status}`;
+      const blocked =
+        res.status === 403 ||
+        /blocked by the user|chat not found|user is deactivated/i.test(desc);
       return {
         ok: false,
-        error: json?.description ?? `Telegram API returned HTTP ${res.status}`,
+        blocked,
+        error: desc,
       };
     }
 
@@ -394,6 +435,274 @@ export async function deleteTelegramMessage(params: {
     return {
       ok: false,
       error: err instanceof Error ? err.message : "Telegram delete failed.",
+    };
+  }
+}
+
+const ALERT_LABELS: Record<
+  TelegramLang,
+  {
+    critical: string;
+    warning: string;
+    breached: string;
+    viewLive: string;
+    planApproved: string;
+    planId: string;
+    digestTitle: string;
+    openDashboard: string;
+    recoveryTag: string;
+  }
+> = {
+  English: {
+    critical: "CRITICAL ALERT",
+    warning: "WARNING ALERT",
+    breached: "Breached",
+    viewLive: "View live readings on EcoTrack",
+    planApproved: "REMEDIATION PLAN APPROVED",
+    planId: "Plan ID",
+    digestTitle: "EcoTrack Daily Digest",
+    openDashboard: "Open your EcoTrack dashboard",
+    recoveryTag: "RECOVERY",
+  },
+  हिन्दी: {
+    critical: "गंभीर अलर्ट",
+    warning: "चेतावनी अलर्ट",
+    breached: "सीमा से अधिक",
+    viewLive: "EcoTrack पर लाइव रीडिंग देखें",
+    planApproved: "सुधार योजना स्वीकृत",
+    planId: "योजना आईडी",
+    digestTitle: "EcoTrack दैनिक सारांश",
+    openDashboard: "अपना EcoTrack डैशबोर्ड खोलें",
+    recoveryTag: "रिकवरी",
+  },
+  मराठी: {
+    critical: "गंभीर इशारा",
+    warning: "इशारा",
+    breached: "मर्यादेबाहेर",
+    viewLive: "EcoTrack वर थेट नोंदी पहा",
+    planApproved: "सुधारणा आराखडा मंजूर",
+    planId: "आराखडा आयडी",
+    digestTitle: "EcoTrack दैनिक सारांश",
+    openDashboard: "तुमचा EcoTrack डॅशबोर्ड उघडा",
+    recoveryTag: "पूर्ववत",
+  },
+};
+
+export function normalizeTelegramLang(lang?: string | null): TelegramLang {
+  if (lang === "हिन्दी" || lang === "मराठी") return lang;
+  return "English";
+}
+
+/** Sends a localized alert DM to a linked user's private Telegram chat. */
+export async function sendTelegramUserAlert(params: {
+  chatId: string;
+  language?: string | null;
+  waterBodyName: string;
+  waterBodySlug?: string;
+  severity: "warning" | "critical";
+  title: string;
+  body: string;
+  wqi?: number;
+  breachedParameters?: string[];
+}): Promise<TelegramSendResult> {
+  const labels = ALERT_LABELS[normalizeTelegramLang(params.language)];
+  const indicator = params.severity === "critical" ? "🔴" : "🟠";
+  const badge = params.severity === "critical" ? labels.critical : labels.warning;
+
+  const lines: string[] = [
+    `${indicator} <b>${badge}</b> — ${escapeTelegramHtml(params.waterBodyName)}`,
+    `<b>${escapeTelegramHtml(params.title)}</b>`,
+  ];
+  if (typeof params.wqi === "number" && Number.isFinite(params.wqi)) {
+    lines.push(`WQI: <b>${Math.round(params.wqi)}/100</b>`);
+  }
+  if (params.breachedParameters && params.breachedParameters.length > 0) {
+    lines.push(
+      `${labels.breached}: ${escapeTelegramHtml(params.breachedParameters.join(", "))}`
+    );
+  }
+  lines.push("", escapeTelegramHtml(params.body));
+
+  const baseUrl = getAppBaseUrl();
+  if (baseUrl) {
+    const path = params.waterBodySlug
+      ? `/water-bodies/${encodeURIComponent(params.waterBodySlug)}`
+      : "/alerts";
+    lines.push(
+      "",
+      `<a href="${escapeTelegramHtml(baseUrl + path)}">${labels.viewLive}</a>`
+    );
+  }
+
+  return sendTelegramMessage({
+    chatId: params.chatId,
+    html: lines.join("\n"),
+  });
+}
+
+/** Sends a localized remediation plan approval DM to a linked user. */
+export async function sendTelegramUserPlanApproval(params: {
+  chatId: string;
+  language?: string | null;
+  waterBodyName: string;
+  waterBodySlug?: string;
+  planId: string;
+  summary: string;
+}): Promise<TelegramSendResult> {
+  const labels = ALERT_LABELS[normalizeTelegramLang(params.language)];
+  const lines: string[] = [
+    `📋 <b>${labels.planApproved}</b> — ${escapeTelegramHtml(params.waterBodyName)}`,
+    `${labels.planId}: <code>${escapeTelegramHtml(params.planId)}</code>`,
+  ];
+  if (params.summary.trim()) {
+    lines.push("", escapeTelegramHtml(params.summary.trim()));
+  }
+
+  const baseUrl = getAppBaseUrl();
+  if (baseUrl) {
+    const path = params.waterBodySlug
+      ? `/water-bodies/${encodeURIComponent(params.waterBodySlug)}`
+      : "/alerts";
+    lines.push(
+      "",
+      `<a href="${escapeTelegramHtml(baseUrl + path)}">${labels.viewLive}</a>`
+    );
+  }
+
+  return sendTelegramMessage({
+    chatId: params.chatId,
+    html: lines.join("\n"),
+  });
+}
+
+/** Sends a localized 24-hour alert digest DM to a linked user. */
+export async function sendTelegramUserDigest(params: {
+  chatId: string;
+  language?: string | null;
+  items: Array<{ badge: string; lake: string; title: string }>;
+}): Promise<TelegramSendResult> {
+  const labels = ALERT_LABELS[normalizeTelegramLang(params.language)];
+  const lines: string[] = [
+    `📊 <b>${labels.digestTitle}</b> (${params.items.length})`,
+    "",
+    ...params.items.slice(0, 15).map((item) => {
+      const icon =
+        item.badge === "CRITICAL"
+          ? "🔴"
+          : item.badge === "WARNING"
+            ? "🟠"
+            : item.badge === "RECOVERY"
+              ? "🟢"
+              : "ℹ️";
+      const displayBadge =
+        item.badge === "RECOVERY" ? labels.recoveryTag : item.badge;
+      return `${icon} <b>[${escapeTelegramHtml(displayBadge)}]</b> ${escapeTelegramHtml(item.lake)}: ${escapeTelegramHtml(item.title)}`;
+    }),
+  ];
+
+  const baseUrl = getAppBaseUrl();
+  if (baseUrl) {
+    lines.push(
+      "",
+      `<a href="${escapeTelegramHtml(baseUrl + "/dashboard")}">${labels.openDashboard}</a>`
+    );
+  }
+
+  return sendTelegramMessage({
+    chatId: params.chatId,
+    html: lines.join("\n"),
+    disableNotification: true,
+  });
+}
+
+/** Registers the Telegram webhook URL and secret token via Bot API `setWebhook`. */
+export async function setTelegramWebhook(params: {
+  url: string;
+  secretToken: string;
+}): Promise<TelegramSendResult> {
+  const token = getBotToken();
+  if (!token) {
+    return { ok: false, skipped: true, error: "TELEGRAM_BOT_TOKEN is not set." };
+  }
+
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/setWebhook`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        url: params.url,
+        secret_token: params.secretToken,
+        allowed_updates: ["message"],
+        drop_pending_updates: false,
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+
+    const json = (await res.json().catch(() => null)) as {
+      ok?: boolean;
+      description?: string;
+    } | null;
+
+    if (!res.ok || !json?.ok) {
+      return {
+        ok: false,
+        error: json?.description ?? `Telegram API returned HTTP ${res.status}`,
+      };
+    }
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "setWebhook failed.",
+    };
+  }
+}
+
+/** Fetches Telegram webhook configuration status without leaking secrets. */
+export async function getTelegramWebhookInfo(): Promise<{
+  ok: boolean;
+  url?: string;
+  pendingUpdateCount?: number;
+  lastErrorMessage?: string;
+  error?: string;
+}> {
+  const token = getBotToken();
+  if (!token) {
+    return { ok: false, error: "TELEGRAM_BOT_TOKEN is not set." };
+  }
+
+  try {
+    const res = await fetch(
+      `https://api.telegram.org/bot${token}/getWebhookInfo`,
+      { signal: AbortSignal.timeout(8000) }
+    );
+    const json = (await res.json().catch(() => null)) as {
+      ok?: boolean;
+      description?: string;
+      result?: {
+        url?: string;
+        pending_update_count?: number;
+        last_error_message?: string;
+      };
+    } | null;
+
+    if (!res.ok || !json?.ok) {
+      return {
+        ok: false,
+        error: json?.description ?? `Telegram API returned HTTP ${res.status}`,
+      };
+    }
+
+    return {
+      ok: true,
+      url: json.result?.url ?? "",
+      pendingUpdateCount: json.result?.pending_update_count ?? 0,
+      lastErrorMessage: json.result?.last_error_message || undefined,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "getWebhookInfo failed.",
     };
   }
 }

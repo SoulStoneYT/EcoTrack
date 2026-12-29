@@ -27,6 +27,14 @@ export default function NotificationSettingsPage() {
 
   const [email, setEmail] = React.useState(true);
   const [inSite, setInSite] = React.useState(true);
+  const [telegramEnabled, setTelegramEnabled] = React.useState(true);
+  const [telegramLinked, setTelegramLinked] = React.useState(false);
+  const [telegramUsername, setTelegramUsername] = React.useState<string | null>(null);
+  const [botConfigured, setBotConfigured] = React.useState<boolean | null>(null);
+  const [botUsername, setBotUsername] = React.useState<string | null>(null);
+  const [linkDeepUrl, setLinkDeepUrl] = React.useState<string | null>(null);
+  const [linkBusy, setLinkBusy] = React.useState(false);
+  const [linkNotice, setLinkNotice] = React.useState<string | null>(null);
   const [digest, setDigest] = React.useState<"instant" | "daily">("instant");
   const [saving, setSaving] = React.useState(false);
   const [wbLoading, setWbLoading] = React.useState(true);
@@ -47,21 +55,40 @@ export default function NotificationSettingsPage() {
       });
 
     if (profile) {
-      fetch("/api/preferences")
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (!active || !data) return;
-          setEmail(Boolean(data.preferences?.email_enabled));
-          setInSite(Boolean(data.preferences?.in_site_enabled));
-          setDigest(
-            data.preferences?.digest_frequency === "daily" ? "daily" : "instant"
-          );
-          const ids = new Set<string>(
-            ((data.follows ?? []) as { water_body_id: string }[]).map(
-              (f) => f.water_body_id
-            )
-          );
-          setFollowedIds(ids);
+      Promise.all([
+        fetch("/api/preferences").then((res) => (res.ok ? res.json() : null)),
+        fetch("/api/integrations/telegram/link").then((res) =>
+          res.ok ? res.json() : null
+        ),
+      ])
+        .then(([data, tgData]) => {
+          if (!active) return;
+          if (data) {
+            setEmail(Boolean(data.preferences?.email_enabled));
+            setInSite(Boolean(data.preferences?.in_site_enabled));
+            setTelegramEnabled(data.preferences?.telegram_enabled ?? true);
+            setTelegramLinked(Boolean(data.preferences?.telegram_linked));
+            setTelegramUsername(data.preferences?.telegram_username ?? null);
+            setDigest(
+              data.preferences?.digest_frequency === "daily" ? "daily" : "instant"
+            );
+            const ids = new Set<string>(
+              ((data.follows ?? []) as { water_body_id: string }[]).map(
+                (f) => f.water_body_id
+              )
+            );
+            setFollowedIds(ids);
+          }
+          if (tgData) {
+            setBotConfigured(Boolean(tgData.botConfigured));
+            setBotUsername(tgData.botUsername ?? null);
+            if (typeof tgData.linked === "boolean") {
+              setTelegramLinked(tgData.linked);
+            }
+            if (tgData.username !== undefined) {
+              setTelegramUsername(tgData.username ?? null);
+            }
+          }
         })
         .catch(() => {})
         .finally(() => {
@@ -87,6 +114,7 @@ export default function NotificationSettingsPage() {
           waterBodyId: wbId,
           emailAlerts: email,
           inSiteAlerts: inSite,
+          telegramAlerts: telegramEnabled,
           digestFrequency: digest,
         }),
       });
@@ -121,6 +149,7 @@ export default function NotificationSettingsPage() {
         body: JSON.stringify({
           emailEnabled: email,
           inSiteEnabled: inSite,
+          telegramEnabled,
           digestFrequency: digest,
         }),
       });
@@ -134,6 +163,80 @@ export default function NotificationSettingsPage() {
       setError(t("notifications.errNetwork"));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleGenerateTelegramLink = async () => {
+    setLinkBusy(true);
+    setLinkNotice(null);
+    setError(null);
+    try {
+      const res = await fetch("/api/integrations/telegram/link", {
+        method: "POST",
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        deepLink?: string;
+        botUsername?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.deepLink) {
+        setError(data.error ?? t("notifications.telegramLinkErr"));
+        return;
+      }
+      setLinkDeepUrl(data.deepLink);
+      if (data.botUsername) setBotUsername(data.botUsername);
+      setLinkNotice(t("notifications.telegramLinkReady"));
+    } catch {
+      setError(t("notifications.errNetwork"));
+    } finally {
+      setLinkBusy(false);
+    }
+  };
+
+  const handleRefreshTelegramStatus = async () => {
+    setLinkBusy(true);
+    setLinkNotice(null);
+    try {
+      const res = await fetch("/api/integrations/telegram/link");
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        linked?: boolean;
+        username?: string | null;
+        enabled?: boolean;
+      };
+      setTelegramLinked(Boolean(data.linked));
+      setTelegramUsername(data.username ?? null);
+      if (typeof data.enabled === "boolean") setTelegramEnabled(data.enabled);
+      if (data.linked) {
+        setLinkDeepUrl(null);
+        setLinkNotice(t("notifications.telegramLinkedNotice"));
+      }
+    } finally {
+      setLinkBusy(false);
+    }
+  };
+
+  const handleUnlinkTelegram = async () => {
+    setLinkBusy(true);
+    setLinkNotice(null);
+    setError(null);
+    try {
+      const res = await fetch("/api/integrations/telegram/link", {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        setError(t("notifications.telegramUnlinkErr"));
+        return;
+      }
+      setTelegramLinked(false);
+      setTelegramUsername(null);
+      setLinkDeepUrl(null);
+      setLinkNotice(t("notifications.telegramUnlinkedNotice"));
+    } catch {
+      setError(t("notifications.errNetwork"));
+    } finally {
+      setLinkBusy(false);
     }
   };
 
@@ -226,7 +329,98 @@ export default function NotificationSettingsPage() {
                   checked={inSite}
                   onCheckedChange={(v) => setInSite(Boolean(v))}
                 />
+                <Checkbox
+                  label={t("notifications.telegramAlerts")}
+                  checked={telegramEnabled}
+                  onCheckedChange={(v) => setTelegramEnabled(Boolean(v))}
+                />
               </div>
+            </div>
+
+            <div className="space-y-3 border-t border-border-default pt-5">
+              <div className="space-y-1">
+                <h2 className="font-display text-lg font-semibold text-text-primary">
+                  {t("notifications.telegramBotTitle")}
+                </h2>
+                <p className="text-sm text-text-secondary">
+                  {t("notifications.telegramBotDesc")}
+                </p>
+              </div>
+
+              {telegramLinked ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border-default bg-bg-page p-4">
+                  <div className="text-sm text-text-primary">
+                    <span className="font-medium">
+                      {t("notifications.telegramConnected")}
+                    </span>{" "}
+                    {telegramUsername && (
+                      <span className="font-mono text-xs text-text-secondary">
+                        @{telegramUsername}
+                      </span>
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    loading={linkBusy}
+                    onClick={() => void handleUnlinkTelegram()}
+                  >
+                    {t("notifications.telegramUnlinkBtn")}
+                  </Button>
+                </div>
+              ) : botConfigured === false ? (
+                <p className="text-xs text-text-secondary">
+                  {t("notifications.telegramNotConfigured")}
+                </p>
+              ) : (
+                <div className="space-y-3 rounded-lg border border-border-default bg-bg-page p-4">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      loading={linkBusy}
+                      onClick={() => void handleGenerateTelegramLink()}
+                    >
+                      {t("notifications.telegramConnectBtn")}
+                    </Button>
+                    {linkDeepUrl && (
+                      <>
+                        <a
+                          href={linkDeepUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex h-8 items-center justify-center rounded-lg bg-bg-brand px-3.5 text-sm font-medium text-text-on-brand hover:bg-bg-brand-strong transition-colors"
+                        >
+                          {t("notifications.telegramOpenBotBtn", {
+                            bot: botUsername ? `@${botUsername}` : "Telegram",
+                          })}
+                        </a>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          loading={linkBusy}
+                          onClick={() => void handleRefreshTelegramStatus()}
+                        >
+                          {t("notifications.telegramRefreshBtn")}
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                  {linkNotice && (
+                    <p role="status" className="text-xs font-medium text-text-link">
+                      {linkNotice}
+                    </p>
+                  )}
+                </div>
+              )}
+              {telegramLinked && linkNotice && (
+                <p role="status" className="text-xs font-medium text-text-link">
+                  {linkNotice}
+                </p>
+              )}
             </div>
 
             <div className="space-y-3 border-t border-border-default pt-5">

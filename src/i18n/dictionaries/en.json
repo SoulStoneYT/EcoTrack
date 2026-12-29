@@ -511,7 +511,21 @@
     "errNetwork": "Network error while saving preferences.",
     "telegramChannelTitle": "Public Telegram Alert Channel",
     "telegramChannelDesc": "Get instant water-quality warnings, recovery updates, and approved remediation advisories in your Telegram app — no EcoTrack account required.",
-    "telegramChannelBtn": "Join @EcoTrackk on Telegram"
+    "telegramChannelBtn": "Join @EcoTrackk on Telegram",
+    "telegramAlerts": "Telegram DM alerts",
+    "telegramBotTitle": "Personal Telegram Bot (Direct Alerts)",
+    "telegramBotDesc": "Link your EcoTrack account to receive targeted alerts for your followed lakes, daily digests, and commands like /status and /alerts.",
+    "telegramConnected": "Connected to Telegram",
+    "telegramConnectBtn": "Connect Telegram Bot",
+    "telegramOpenBotBtn": "Open {bot} in Telegram",
+    "telegramRefreshBtn": "I tapped Start — refresh",
+    "telegramUnlinkBtn": "Disconnect",
+    "telegramNotConfigured": "Personal bot linking isn't enabled yet on this environment. You can still join the public channel above.",
+    "telegramLinkReady": "One-time link ready (valid for 10 min). Tap Open in Telegram and press Start.",
+    "telegramLinkedNotice": "Telegram bot linked successfully.",
+    "telegramUnlinkedNotice": "Telegram bot disconnected.",
+    "telegramLinkErr": "Could not generate a Telegram link.",
+    "telegramUnlinkErr": "Could not disconnect Telegram."
   },
   "followModal": {
     "follow": "Follow",
