@@ -7,6 +7,7 @@ export * from "./ui/ImageLightbox";
 export * from "./ui/PasswordField";
 export * from "./ui/PasswordStrengthMeter";
 export * from "./ui/GoogleSignInButton";
+export * from "./ui/TelegramJoinButton";
 export * from "./ui/Controls";
 export * from "./ui/Tooltip";
 export * from "./ui/Tabs";

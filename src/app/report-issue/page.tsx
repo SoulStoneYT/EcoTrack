@@ -161,7 +161,7 @@ export default function CommunityReportFormPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-[720px] space-y-6 px-4 py-8 md:px-6">
+      <div className="mx-auto max-w-[1280px] space-y-6 px-4 py-8 md:px-6 xl:px-20">
         <div>
           <h1 className="font-display text-3xl font-bold text-text-primary">
             {t("reportIssue.title")}
@@ -194,16 +194,29 @@ export default function CommunityReportFormPage() {
             <SkeletonButton fullWidth />
           </SkeletonRegion>
         ) : !profile ? (
-          <div className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-4">
-            <p className="text-sm text-text-secondary">
-              {t("reportIssue.signInPrompt")}
-            </p>
-            <Link
-              href="/account?next=/report-issue"
-              className="inline-flex h-[42px] items-center justify-center rounded-lg bg-bg-brand px-5 text-sm font-medium text-text-on-brand hover:bg-bg-brand-strong transition-colors"
-            >
-              {t("reportIssue.signInToReport")}
-            </Link>
+          <div className="grid gap-6 md:grid-cols-[1.2fr_0.8fr]">
+            <div className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-4">
+              <p className="text-sm leading-relaxed text-text-secondary">
+                {t("reportIssue.signInPrompt").replace(/in Supabase Storage/gi, "with your report")}
+              </p>
+              <Link
+                href="/account?next=/report-issue"
+                className="inline-flex h-[42px] items-center justify-center rounded-lg bg-bg-brand px-5 text-sm font-medium text-text-on-brand hover:bg-bg-brand-strong transition-colors"
+              >
+                {t("reportIssue.signInToReport")}
+              </Link>
+            </div>
+            <div className="rounded-lg border border-border-default bg-bg-surface p-6 space-y-3">
+              <h2 className="font-display text-base font-semibold text-text-primary">
+                What you can report
+              </h2>
+              <ul className="space-y-1.5 text-sm text-text-secondary">
+                <li>• Unusual water color, algae bloom, or odor</li>
+                <li>• Visible foam, oil sheen, or illegal dumping</li>
+                <li>• Dead fish or sudden ecological changes</li>
+                <li>• Damaged, tilted, or disconnected ESP32 sensors</li>
+              </ul>
+            </div>
           </div>
         ) : submitted ? (
           <div className="rounded-lg border border-status-good-fg bg-status-good-bg p-6 space-y-3">

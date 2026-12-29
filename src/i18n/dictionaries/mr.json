@@ -87,7 +87,8 @@
     "notificationSettings": "सूचना सेटिंग्ज",
     "privacyCookies": "गोपनीयता व कुकीज",
     "exploreAria": "फूटर शोध दुवे",
-    "resourcesAria": "फूटर संसाधने आणि कृती"
+    "resourcesAria": "फूटर संसाधने आणि कृती",
+    "telegramAlerts": "Telegram सूचना"
   },
   "enums": {
     "status": {
@@ -220,7 +221,9 @@
     "filterIot": "IoT सेन्सर",
     "filterSat": "फक्त उपग्रह",
     "loadingList": "जलाशयांची यादी लोड होत आहे",
-    "waterExtentLine": "पाण्याचा विस्तार {extent} · {time}"
+    "waterExtentLine": "पाण्याचा विस्तार {extent} · {time}",
+    "viewDetails": "तपशील पहा",
+    "showOnMap": "नकाशावर पहा"
   },
   "directory": {
     "title": "जलाशय निर्देशिका",
@@ -335,7 +338,8 @@
     "noMatching": "या फिल्टरशी जुळणारी कोणतीही सक्रिय सूचना नाही.",
     "recoveryTitle": "सेन्सर नोड esp32-powai-n02 पुन्हा जोडला गेला",
     "recoveryDesc": "काल, 18:10 · पवई तलाव",
-    "recoveryBadge": "पूर्ववत"
+    "recoveryBadge": "पूर्ववत",
+    "joinTelegram": "Telegram मध्ये सामील व्हा"
   },
   "analytics": {
     "title": "पाणी गुणवत्ता विश्लेषण",
@@ -504,7 +508,10 @@
     "saveBtn": "प्राधान्ये जतन करा",
     "savedMsg": "प्राधान्ये तुमच्या खात्यात जतन झाली.",
     "errSave": "प्राधान्ये जतन करता आली नाहीत.",
-    "errNetwork": "प्राधान्ये जतन करताना नेटवर्क त्रुटी आली."
+    "errNetwork": "प्राधान्ये जतन करताना नेटवर्क त्रुटी आली.",
+    "telegramChannelTitle": "सार्वजनिक Telegram सूचना चॅनेल",
+    "telegramChannelDesc": "EcoTrack खात्याशिवाय थेट तुमच्या Telegram अ‍ॅपवर तात्काळ पाणी गुणवत्ता इशारे, पूर्ववत अपडेट्स आणि मंजूर सुधारणा सल्ला मिळवा.",
+    "telegramChannelBtn": "Telegram वर @EcoTrackk मध्ये सामील व्हा"
   },
   "followModal": {
     "follow": "फॉलो करा",

@@ -17,7 +17,7 @@ export default function MethodsPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-[960px] space-y-6 px-4 py-8 md:px-6">
+      <div className="mx-auto max-w-[1280px] space-y-6 px-4 py-8 md:px-6 xl:px-20">
         <div>
           <h1 className="font-display text-3xl font-bold text-text-primary">
             {t("methods.title")}

@@ -53,11 +53,12 @@ export async function POST(
 
     let notifiedCount = 0;
     let emailsSent = 0;
+    let telegramSent = false;
 
     if (body.action === "approve" && data.water_body_id) {
       const { data: wb } = await supabase
         .from("water_bodies")
-        .select("name")
+        .select("name, slug")
         .eq("id", data.water_body_id)
         .maybeSingle();
 
@@ -71,11 +72,13 @@ export async function POST(
       const notif = await notifyFollowersOnPlanApproval({
         waterBodyId: data.water_body_id,
         waterBodyName: wb?.name ?? data.water_body_id,
+        waterBodySlug: wb?.slug,
         planId: data.id,
         summary: stepsSummary,
       });
       notifiedCount = notif.notifiedCount;
       emailsSent = notif.emailsSent;
+      telegramSent = notif.telegramSent;
     }
 
     return NextResponse.json({
@@ -83,6 +86,7 @@ export async function POST(
       plan: { id: data.id, status: data.status },
       notifiedCount,
       emailsSent,
+      telegramSent,
     });
   } catch {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });

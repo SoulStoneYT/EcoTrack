@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   AppShell,
@@ -50,6 +51,7 @@ function ExploreContent({
   const [filter, setFilter] = React.useState<ExploreFilter>(initialFilter);
   const [selectedId, setSelectedId] = React.useState<string>(initialLake);
   const [mapLayer, setMapLayer] = React.useState<MapLayerMode>(initialMap);
+  const mapSectionRef = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
     syncUrl({
@@ -173,42 +175,73 @@ function ExploreContent({
                         time: timeLabel,
                       });
                   const badgeText =
-                    wb.wqi > 0 ? `WQI ${wb.wqi}` : t("common.satOnly");
+                    wb.wqi > 0 && wb.status !== "nodata"
+                      ? `WQI ${wb.wqi}`
+                      : wb.sourceType === "Satellite only"
+                        ? t("common.satOnly")
+                        : tEnum("source", wb.sourceType);
                   return (
-                    <button
+                    <div
                       key={wb.id}
-                      type="button"
-                      onClick={() => setSelectedId(wb.id)}
-                      aria-pressed={active}
                       className={[
-                        "w-full rounded-lg bg-bg-surface p-4 text-left transition-colors cursor-pointer",
+                        "overflow-hidden rounded-lg bg-bg-surface transition-colors",
                         active
                           ? "border-2 border-text-primary"
                           : "border border-border-default hover:border-border-strong",
                       ].join(" ")}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="font-display text-base font-medium text-text-primary">
-                          {wb.name}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedId(wb.id)}
+                        aria-pressed={active}
+                        className="w-full p-4 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-text-primary"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="font-display text-base font-medium text-text-primary">
+                            {wb.name}
+                          </div>
+                          <span className="shrink-0 rounded-full border border-border-default bg-bg-subtle px-2 py-0.5 font-mono text-[10px] font-medium text-text-secondary">
+                            {badgeText}
+                          </span>
                         </div>
-                        <span className="shrink-0 rounded-full border border-border-default bg-bg-subtle px-2 py-0.5 font-mono text-[10px] font-medium text-text-secondary">
-                          {badgeText}
-                        </span>
-                      </div>
-                      <div className="mt-0.5 text-sm text-text-secondary">
-                        {wb.location} · {tEnum("source", wb.sourceType)}
-                      </div>
-                      <div className="mt-1 font-mono text-xs text-text-link">
-                        {readingLine}
-                      </div>
-                    </button>
+                        <div className="mt-0.5 text-sm text-text-secondary">
+                          {wb.location} · {tEnum("source", wb.sourceType)}
+                        </div>
+                        <div className="mt-1 font-mono text-xs text-text-link">
+                          {readingLine}
+                        </div>
+                      </button>
+
+                      {active && (
+                        <div className="flex flex-wrap items-center gap-2 border-t border-border-default bg-bg-subtle/40 px-4 py-2.5">
+                          <Link
+                            href={`/water-bodies/${wb.slug}`}
+                            className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-bg-brand px-3.5 text-xs font-medium text-text-on-brand transition-colors hover:bg-bg-brand-strong md:min-h-[34px]"
+                          >
+                            {t("explore.viewDetails")}
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              mapSectionRef.current?.scrollIntoView({
+                                behavior: "smooth",
+                                block: "start",
+                              })
+                            }
+                            className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-border-strong bg-bg-surface px-3.5 text-xs font-medium text-text-primary transition-colors hover:bg-bg-subtle cursor-pointer lg:hidden"
+                          >
+                            {t("explore.showOnMap")}
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   );
                 })
               )}
             </div>
           </aside>
 
-          <div className="relative flex-1 p-4 lg:p-6">
+          <div ref={mapSectionRef} className="relative flex-1 scroll-mt-20 p-4 lg:p-6">
             <WaterMap
               waterBodies={filtered}
               selectedId={selectedId}

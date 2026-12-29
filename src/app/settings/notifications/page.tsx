@@ -12,6 +12,7 @@ import {
   SkeletonBlock,
   SkeletonButton,
   SkeletonRegion,
+  TelegramJoinButton,
   Toggle,
 } from "@/frontend/components";
 import { useUserRole } from "@/frontend/context/RoleContext";
@@ -149,6 +150,22 @@ export default function NotificationSettingsPage() {
           <p className="mt-1 text-base text-text-secondary">
             {t("notifications.subtitle")}
           </p>
+        </div>
+
+        <div className="flex flex-col gap-4 rounded-lg border border-border-default bg-bg-surface p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <h2 className="font-display text-lg font-semibold text-text-primary">
+              {t("notifications.telegramChannelTitle")}
+            </h2>
+            <p className="text-sm text-text-secondary">
+              {t("notifications.telegramChannelDesc")}
+            </p>
+          </div>
+          <TelegramJoinButton
+            variant="primary"
+            label={t("notifications.telegramChannelBtn")}
+            className="shrink-0"
+          />
         </div>
 
         {authLoading || (profile && (wbLoading || prefsLoading)) ? (

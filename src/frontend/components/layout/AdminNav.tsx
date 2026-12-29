@@ -8,6 +8,7 @@ const ADMIN_LINKS = [
   { href: "/admin/water-bodies", label: "Water bodies" },
   { href: "/admin/devices", label: "Devices" },
   { href: "/admin/queues", label: "Review queues" },
+  { href: "/admin/broadcasts", label: "Broadcasts" },
   { href: "/admin/ingestion", label: "Ingestion" },
   { href: "/admin/analytics", label: "User analytics" },
   { href: "/admin/users", label: "Users & roles" },

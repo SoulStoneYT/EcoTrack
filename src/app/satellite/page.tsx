@@ -553,19 +553,13 @@ export default function SatellitePage() {
                     { key: "sat", label: t("common.satOnly") },
                   ] as const
                 ).map((tab) => (
-                  <button
+                  <FilterChip
                     key={tab.key}
-                    type="button"
+                    active={sourceFilter === tab.key}
                     onClick={() => setSourceFilter(tab.key)}
-                    className={[
-                      "inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border px-3 py-1 text-[11px] font-medium transition-colors cursor-pointer md:min-h-0 md:min-w-0 md:px-2.5",
-                      sourceFilter === tab.key
-                        ? "border-text-primary bg-text-primary text-bg-surface"
-                        : "border-border-default bg-bg-surface text-text-secondary hover:text-text-primary",
-                    ].join(" ")}
                   >
                     {tab.label}
-                  </button>
+                  </FilterChip>
                 ))}
               </div>
             </div>
@@ -607,7 +601,9 @@ export default function SatellitePage() {
                           <WQIBadge score={obs.wqi} />
                         ) : (
                           <span className="shrink-0 rounded-full bg-bg-page px-2 py-0.5 text-[10px] font-medium text-text-secondary border border-border-default">
-                            {t("common.satOnly")}
+                            {obs.sourceType === "Satellite only"
+                              ? t("common.satOnly")
+                              : obs.sourceType}
                           </span>
                         )}
                       </div>

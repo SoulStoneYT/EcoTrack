@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { FileText } from "lucide-react";
+import { ChevronDown, FileText } from "lucide-react";
 import {
   DownloadLakeReportButton,
   type PdfRangeOption,
@@ -52,39 +52,52 @@ export function ReportGeneratorCard({
           <span className="text-xs font-medium uppercase tracking-[0.5px] text-text-secondary">
             {t("reports.waterBodyLabel")}
           </span>
-          <select
-            value={slug}
-            onChange={(e) => {
-              setSlug(e.target.value);
-              setError(null);
-            }}
-            className="h-[42px] w-full rounded-lg border border-border-default bg-bg-page px-3 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-text-primary"
-          >
-            {waterBodies.map((wb) => (
-              <option key={wb.slug} value={wb.slug}>
-                {wb.name} — {wb.location} (WQI {wb.wqi})
-              </option>
-            ))}
-          </select>
+          <div className="relative">
+            <select
+              value={slug}
+              onChange={(e) => {
+                setSlug(e.target.value);
+                setError(null);
+              }}
+              className="h-[42px] w-full appearance-none rounded-lg border border-border-default bg-bg-page pl-3 pr-9 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-text-primary"
+            >
+              {waterBodies.map((wb) => (
+                <option key={wb.slug} value={wb.slug}>
+                  {wb.name} — {wb.location}
+                  {wb.wqi > 0 ? ` (WQI ${wb.wqi})` : ""}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary"
+              aria-hidden
+            />
+          </div>
         </label>
 
         <label className="block space-y-1.5">
           <span className="text-xs font-medium uppercase tracking-[0.5px] text-text-secondary">
             {t("reports.timeRangeLabel")}
           </span>
-          <select
-            value={range}
-            onChange={(e) => {
-              setRange(e.target.value as PdfRangeOption);
-              setError(null);
-            }}
-            className="h-[42px] w-full rounded-lg border border-border-default bg-bg-page px-3 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-text-primary"
-          >
-            <option value="7d">{t("reports.range7d")}</option>
-            <option value="30d">{t("reports.range30d")}</option>
-            <option value="90d">{t("reports.range90d")}</option>
-            <option value="6mo">{t("reports.range6mo")}</option>
-          </select>
+          <div className="relative">
+            <select
+              value={range}
+              onChange={(e) => {
+                setRange(e.target.value as PdfRangeOption);
+                setError(null);
+              }}
+              className="h-[42px] w-full appearance-none rounded-lg border border-border-default bg-bg-page pl-3 pr-9 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-text-primary"
+            >
+              <option value="7d">{t("reports.range7d")}</option>
+              <option value="30d">{t("reports.range30d")}</option>
+              <option value="90d">{t("reports.range90d")}</option>
+              <option value="6mo">{t("reports.range6mo")}</option>
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary"
+              aria-hidden
+            />
+          </div>
         </label>
 
         <DownloadLakeReportButton

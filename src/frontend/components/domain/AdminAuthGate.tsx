@@ -117,8 +117,7 @@ export function AdminAuthGate({ children }: { children: React.ReactNode }) {
                 Signed in as{" "}
                 <strong className="text-text-primary">{profile.email}</strong>{" "}
                 with role <strong className="text-text-primary">{role}</strong>.
-                An Admin role in <code className="font-mono text-xs">profiles</code>{" "}
-                is required.
+                An Admin account is required to access this workspace.
               </>
             ) : (
               "Sign in with an authorized EcoTrack Admin account to access fleet, review queues, and audit logs."

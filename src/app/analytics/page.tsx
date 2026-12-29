@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
-import { Download } from "lucide-react";
+import { ChevronDown, Download } from "lucide-react";
 import {
   AppShell,
   Button,
@@ -202,35 +202,47 @@ function AnalyticsContent() {
                   <span className="text-xs font-medium text-text-secondary">
                     Water Body A
                   </span>
-                  <select
-                    value={lakeA?.id ?? ""}
-                    onChange={(e) => setLakeAId(e.target.value)}
-                    className="h-10 w-full rounded-lg border border-border-default bg-bg-page px-3 text-sm text-text-primary"
-                  >
-                    {waterBodies.map((wb) => (
-                      <option key={wb.id} value={wb.id}>
-                        {wb.name} ({wb.location})
-                      </option>
-                    ))}
-                  </select>
+                  <div className="relative">
+                    <select
+                      value={lakeA?.id ?? ""}
+                      onChange={(e) => setLakeAId(e.target.value)}
+                      className="h-10 w-full appearance-none rounded-lg border border-border-default bg-bg-page pl-3 pr-9 text-sm text-text-primary"
+                    >
+                      {waterBodies.map((wb) => (
+                        <option key={wb.id} value={wb.id}>
+                          {wb.name} ({wb.location})
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary"
+                      aria-hidden
+                    />
+                  </div>
                 </label>
                 <label className="block space-y-1">
                   <span className="text-xs font-medium text-text-secondary">
                     Water Body B
                   </span>
-                  <select
-                    value={lakeB?.id ?? ""}
-                    onChange={(e) => setLakeBId(e.target.value)}
-                    className="h-10 w-full rounded-lg border border-border-default bg-bg-page px-3 text-sm text-text-primary"
-                  >
-                    {waterBodies
-                      .filter((wb) => wb.id !== lakeA?.id)
-                      .map((wb) => (
-                        <option key={wb.id} value={wb.id}>
-                          {wb.name} ({wb.location})
-                        </option>
-                      ))}
-                  </select>
+                  <div className="relative">
+                    <select
+                      value={lakeB?.id ?? ""}
+                      onChange={(e) => setLakeBId(e.target.value)}
+                      className="h-10 w-full appearance-none rounded-lg border border-border-default bg-bg-page pl-3 pr-9 text-sm text-text-primary"
+                    >
+                      {waterBodies
+                        .filter((wb) => wb.id !== lakeA?.id)
+                        .map((wb) => (
+                          <option key={wb.id} value={wb.id}>
+                            {wb.name} ({wb.location})
+                          </option>
+                        ))}
+                    </select>
+                    <ChevronDown
+                      className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary"
+                      aria-hidden
+                    />
+                  </div>
                 </label>
               </div>
             )}

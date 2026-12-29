@@ -40,6 +40,14 @@ export function LakeCard({
           ? "bg-status-critical-fg"
           : "bg-status-nodata-fg";
 
+  const hasValidWqi = waterBody.wqi > 0 && waterBody.status !== "nodata";
+  const extentLabel =
+    waterBody.satellite.waterExtentHa &&
+    waterBody.satellite.waterExtentHa !== "0 ha" &&
+    waterBody.satellite.waterExtentHa !== "Pending"
+      ? waterBody.satellite.waterExtentHa
+      : "—";
+
   return (
     <Link
       href={targetHref}
@@ -49,7 +57,7 @@ export function LakeCard({
       <div className="space-y-2 border-b border-border-default bg-bg-subtle/60 px-6 py-4">
         <div className="flex items-center justify-between gap-2 text-xs text-text-secondary">
           <span className="font-medium text-text-primary">{tEnum("waterType", waterBody.type)}</span>
-          <span className="font-mono">{waterBody.satellite.waterExtentHa}</span>
+          <span className="font-mono">{extentLabel}</span>
         </div>
         <div
           className="h-1.5 w-full overflow-hidden rounded-full bg-border-default"
@@ -57,7 +65,7 @@ export function LakeCard({
         >
           <div
             className={`h-full rounded-full transition-all ${barColor}`}
-            style={{ width: `${clampedWqi}%` }}
+            style={{ width: `${hasValidWqi ? clampedWqi : 0}%` }}
           />
         </div>
       </div>
@@ -72,13 +80,7 @@ export function LakeCard({
 
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={waterBody.status} />
-          {waterBody.wqi > 0 || waterBody.sourceType !== "Satellite only" ? (
-            <WQIBadge score={waterBody.wqi} />
-          ) : (
-            <span className="inline-flex items-center rounded-full border border-border-default bg-bg-subtle px-2.5 py-0.5 text-xs font-medium text-text-secondary">
-              {t("common.satOnly")}
-            </span>
-          )}
+          {hasValidWqi && <WQIBadge score={waterBody.wqi} />}
           <SourceTag>{waterBody.sourceType}</SourceTag>
           <DataModeBadge mode={waterBody.dataMode} compact />
         </div>
@@ -90,9 +92,13 @@ export function LakeCard({
               {tEnum("parameter", waterBody.readings[0].parameter)}: {waterBody.readings[0].value}{" "}
               {waterBody.readings[0].unit}
             </span>
-          ) : (
+          ) : extentLabel !== "—" ? (
             <span className="font-mono font-medium text-text-primary break-words">
-              {t("common.extent")}: {waterBody.satellite.waterExtentHa}
+              {t("common.extent")}: {extentLabel}
+            </span>
+          ) : (
+            <span className="font-mono text-text-secondary">
+              {t("common.extent")}: —
             </span>
           )}
         </div>

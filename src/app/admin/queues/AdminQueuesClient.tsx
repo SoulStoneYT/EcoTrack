@@ -5,6 +5,7 @@ import { Sparkles } from "lucide-react";
 import {
   AppShell,
   Button,
+  Checkbox,
   DataTable,
   DataTableSkeleton,
   FilterChip,
@@ -47,6 +48,7 @@ export default function AdminQueuesPage() {
   const [filter, setFilter] = React.useState<QueueTab>("All");
   const [selectedId, setSelectedId] = React.useState<string>("");
   const [decision, setDecision] = React.useState<string | null>(null);
+  const [postToTelegram, setPostToTelegram] = React.useState(false);
   const [draftStatus, setDraftStatus] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [generating, setGenerating] = React.useState(false);
@@ -124,14 +126,27 @@ export default function AdminQueuesPage() {
           sourceId: selected.sourceId,
           decision: action,
           label: selected.item,
+          postToTelegram: action === "approved" && postToTelegram,
         }),
       });
-      const data = await res.json();
+      const data = (await res.json()) as {
+        error?: string;
+        telegramSent?: boolean;
+        telegramError?: string;
+      };
       if (!res.ok) {
         setDecision(data.error ?? "Decision failed.");
         return;
       }
-      setDecision(`Marked "${selected.item}" as ${action} & logged to audit trail.`);
+      const tgNote = data.telegramSent
+        ? " & posted to Telegram"
+        : data.telegramError
+          ? ` (Telegram failed: ${data.telegramError})`
+          : "";
+      setDecision(
+        `Marked "${selected.item}" as ${action}${tgNote} & logged to audit trail.`
+      );
+      setPostToTelegram(false);
       await loadQueue();
     } finally {
       setBusy(false);
@@ -228,6 +243,7 @@ export default function AdminQueuesPage() {
                 onRowClick={(r) => {
                   setSelectedId(r.id);
                   setDecision(null);
+                  setPostToTelegram(false);
                 }}
                 columns={[
                   { key: "item", header: "Item", render: (r) => r.item },
@@ -289,6 +305,16 @@ export default function AdminQueuesPage() {
                     caption={`${selected.waterBody} · ${selected.time}`}
                     imgClassName="max-h-52 w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
                     triggerClassName="rounded-none"
+                  />
+                </div>
+              )}
+
+              {selected.sourceType !== "device" && (
+                <div className="pt-1">
+                  <Checkbox
+                    label="Also post to Telegram on Approve"
+                    checked={postToTelegram}
+                    onCheckedChange={(checked) => setPostToTelegram(Boolean(checked))}
                   />
                 </div>
               )}

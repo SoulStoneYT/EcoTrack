@@ -6,7 +6,11 @@ import {
   persistComplianceChecks,
 } from "@/backend/services/standards";
 import { persistRemediationPlan } from "@/backend/services/genai";
-import { notifyFollowersOnAlert } from "@/backend/services/notifications";
+import {
+  notifyChannelOnRecovery,
+  notifyFollowersOnAlert,
+} from "@/backend/services/notifications";
+import { notifyTelegramOps } from "@/backend/services/telegram";
 import { broadcastLiveReading } from "@/backend/services/liveBroadcast";
 
 // Throttles steady 1-second live packets to 1 DB write / 5 seconds per node (breaches always persist immediately).
@@ -220,9 +224,10 @@ export async function processTelemetryBatch(
     };
     const compliance = wb ? evaluateCompliance(currentPoint, wb) : null;
 
-    // Fast-path: broadcast EVERY valid packet immediately to Live (1s) subscribers
+    // Fast-path: broadcast EVERY valid packet immediately to Live (1s) subscribers.
+    // Awaited so serverless runtimes (Vercel) never abort the HTTP broadcast before delivery.
     if (wb) {
-      void broadcastLiveReading({
+      await broadcastLiveReading({
         waterBodySlug: wb.slug,
         nodeId: node.id,
         recordedAt: pkt.ts,
@@ -295,19 +300,27 @@ export async function processTelemetryBatch(
 
     // Log a real recovery alert when an offline node comes back online
     if (node.status === "offline") {
-      await supabase.from("alerts").insert({
-        id: `rec-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        water_body_id: node.water_body_id,
-        node_id: node.id,
-        severity: "info",
-        category: "recovery",
-        title: `${node.id} reconnected`,
-        body: isBuffered
-          ? `Node came back online and flushed buffered telemetry.`
-          : `Node resumed live telemetry transmission.`,
-        unread: false,
-        review_status: "approved",
-      });
+      const recoveryBody = isBuffered
+        ? `Node came back online and flushed buffered telemetry.`
+        : `Node resumed live telemetry transmission.`;
+      await Promise.all([
+        supabase.from("alerts").insert({
+          id: `rec-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          water_body_id: node.water_body_id,
+          node_id: node.id,
+          severity: "info",
+          category: "recovery",
+          title: `${node.id} reconnected`,
+          body: recoveryBody,
+          unread: false,
+          review_status: "approved",
+        }),
+        notifyTelegramOps({
+          title: `Node reconnected: ${node.id}`,
+          lines: [recoveryBody],
+          disableNotification: true,
+        }),
+      ]);
     }
 
     // Stage 6 & 7: Tier-1 ML (WQI + Isolation Forest) + Deterministic CPCB/WHO + Tier-2 GenAI
@@ -402,26 +415,40 @@ export async function processTelemetryBatch(
             alertId,
             waterBodyId: wb.id,
             waterBodyName: wb.name,
+            waterBodySlug: wb.slug,
             severity: alertSeverity,
             title: alertTitle,
             body: `WQI dropped to ${wqiRes.wqi}/100 (${wqiRes.category}). Telemetry from ${node.id} flagged for verification.`,
+            wqi: wqiRes.wqi,
+            breachedParameters: compliance.breachedParameters,
           }),
         ]);
       } else if (
         nextStatus === "good" &&
         (wb.status === "warning" || wb.status === "critical")
       ) {
-        await supabase.from("alerts").insert({
-          id: `rec-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-          water_body_id: wb.id,
-          node_id: node.id,
-          severity: "info",
-          category: "recovery",
-          title: `${wb.name} recovered to Good`,
-          body: `Latest readings returned within CPCB Class C & WHO limits (WQI ${wqiRes.wqi}/100).`,
-          unread: false,
-          review_status: "approved",
-        });
+        const recoveryTitle = `${wb.name} recovered to Good`;
+        const recoveryBody = `Latest readings returned within CPCB Class C & WHO limits (WQI ${wqiRes.wqi}/100).`;
+        await Promise.all([
+          supabase.from("alerts").insert({
+            id: `rec-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+            water_body_id: wb.id,
+            node_id: node.id,
+            severity: "info",
+            category: "recovery",
+            title: recoveryTitle,
+            body: recoveryBody,
+            unread: false,
+            review_status: "approved",
+          }),
+          notifyChannelOnRecovery({
+            waterBodyName: wb.name,
+            waterBodySlug: wb.slug,
+            title: recoveryTitle,
+            body: recoveryBody,
+            wqi: wqiRes.wqi,
+          }),
+        ]);
       }
     }
 
@@ -470,5 +497,17 @@ export async function runOfflineNodeMonitor() {
     markedOffline.push(node.id);
   }
 
-  return { ok: true, markedOffline };
+  let opsTelegramSent = false;
+  if (markedOffline.length > 0) {
+    const tg = await notifyTelegramOps({
+      title: `${markedOffline.length} ESP32 node(s) marked offline`,
+      lines: [
+        `No heartbeat received for over 6 hours.`,
+        `Nodes: ${markedOffline.join(", ")}`,
+      ],
+    });
+    opsTelegramSent = tg.ok;
+  }
+
+  return { ok: true, markedOffline, opsTelegramSent };
 }

@@ -363,13 +363,45 @@ export function ChartCard({
         <ChartPlotSkeleton heightClass="h-64" />
       ) : !hasValues ? (
         <div className="flex h-64 w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border-default bg-bg-page px-6 text-center">
-          <p className="text-sm font-medium text-text-primary">
-            No in-water sensor readings for this period
-          </p>
-          <p className="max-w-sm text-xs text-text-secondary">
-            Try a wider time range, or inspect Sentinel-2 optical observations
-            if this water body is satellite-only.
-          </p>
+          {range === "Live" ? (
+            <>
+              <div className="inline-flex items-center gap-2 text-sm font-medium text-text-primary">
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    liveConnected
+                      ? "animate-pulse bg-status-good-fg"
+                      : "bg-status-warning-fg"
+                  }`}
+                  aria-hidden
+                />
+                <span>
+                  {liveConnected
+                    ? "Stream connected — waiting for 1s telemetry packets"
+                    : "Connecting to live telemetry stream..."}
+                </span>
+              </div>
+              <p className="max-w-md text-xs text-text-secondary">
+                Start the pulse in{" "}
+                <strong className="text-text-primary">Admin → Ingestion</strong>{" "}
+                or run{" "}
+                <code className="rounded bg-bg-subtle px-1.5 py-0.5 font-mono text-[11px] text-text-primary">
+                  node scripts/simulate-esp32.mjs --live
+                  {waterBodySlug ? ` --node=${waterBodySlug === "live-demo-station" ? "esp32-demo-01" : "esp32-powai-n02"}` : ""}
+                </code>
+                .
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm font-medium text-text-primary">
+                No in-water sensor readings for this period
+              </p>
+              <p className="max-w-sm text-xs text-text-secondary">
+                Try a wider time range, or inspect Sentinel-2 optical observations
+                if this water body is satellite-only.
+              </p>
+            </>
+          )}
         </div>
       ) : (
         <RefetchOverlay active={isRefetching} label={t("charts.updatingChart")} className="h-64 w-full min-w-0">

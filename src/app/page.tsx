@@ -171,7 +171,7 @@ export default function HomePage() {
             {loading ? (
               <SkeletonRegion
                 label={t("home.loadingWaterBodies")}
-                className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
+                className="grid gap-6 md:grid-cols-3"
               >
                 <LakeCardSkeleton />
                 <LakeCardSkeleton />
@@ -179,7 +179,7 @@ export default function HomePage() {
               </SkeletonRegion>
             ) : featuredLakes.length > 0 ? (
               <div className="space-y-5">
-                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid gap-6 md:grid-cols-3">
                   {featuredLakes.map((wb) => (
                     <LakeCard key={wb.id} waterBody={wb} />
                   ))}

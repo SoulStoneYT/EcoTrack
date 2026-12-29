@@ -42,7 +42,7 @@ export function LanguageSwitcher({
                 "inline-flex min-h-[32px] min-w-[30px] items-center justify-center rounded-md px-1.5 text-[11px] font-medium transition-colors cursor-pointer",
                 "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white",
                 active
-                  ? "bg-white text-slate-900 shadow-xs"
+                  ? "bg-white/20 text-white shadow-xs ring-1 ring-white/25"
                   : "text-slate-300 hover:bg-white/10 hover:text-white",
               ].join(" ")
             : [

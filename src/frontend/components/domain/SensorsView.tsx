@@ -19,7 +19,7 @@ export function SensorsView({ nodes }: { nodes: Esp32Node[] }) {
           </p>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {nodes.map((node) => (
             <ESP32NodeCard key={node.id} node={node} />
           ))}

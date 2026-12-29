@@ -27,7 +27,7 @@ export default function PrivacyPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-[960px] space-y-8 px-4 py-8 md:px-6">
+      <div className="mx-auto max-w-[1280px] space-y-8 px-4 py-8 md:px-6 xl:px-20">
         <div className="space-y-2">
           <h1 className="font-display text-3xl font-bold text-text-primary">
             {t("privacy.title")}

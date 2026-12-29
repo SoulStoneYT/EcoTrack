@@ -15,6 +15,7 @@ import {
   SkeletonRegion,
   StandardsComplianceCard,
   StatusBadge,
+  TelegramJoinButton,
 } from "@/frontend/components";
 import type {
   AlertItem,
@@ -91,7 +92,7 @@ function AlertsContent() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-[960px] space-y-6 px-4 py-8 md:px-6">
+      <div className="mx-auto max-w-[1280px] space-y-6 px-4 py-8 md:px-6 xl:px-20">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="font-display text-3xl font-bold text-text-primary">
@@ -101,12 +102,15 @@ function AlertsContent() {
               {t("alerts.subtitle")}
             </p>
           </div>
-          <Link
-            href="/settings/notifications"
-            className="inline-flex h-[42px] items-center justify-center rounded-lg border border-text-primary px-5 text-sm font-medium text-text-primary hover:bg-text-primary/5 transition-colors"
-          >
-            {t("alerts.notificationSettings")}
-          </Link>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <TelegramJoinButton variant="primary" />
+            <Link
+              href="/settings/notifications"
+              className="inline-flex h-[42px] items-center justify-center rounded-lg border border-text-primary px-5 text-sm font-medium text-text-primary hover:bg-text-primary/5 transition-colors whitespace-nowrap"
+            >
+              {t("alerts.notificationSettings")}
+            </Link>
+          </div>
         </div>
 
         <div

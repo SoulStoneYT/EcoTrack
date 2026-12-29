@@ -49,7 +49,10 @@ export function ESP32NodeCard({ node }: { node: Esp32Node }) {
       <p className="text-xs text-text-secondary">
         {t("cards.nodeMeta", {
           fw: node.firmwareVersion,
-          lastSeen: tTimeLabel(node.lastSeen),
+          lastSeen:
+            !node.lastSeen || node.lastSeen.toLowerCase() === "unknown"
+              ? "Never reported"
+              : tTimeLabel(node.lastSeen),
           calibrated: tTimeLabel(node.calibratedAt),
         })}
       </p>

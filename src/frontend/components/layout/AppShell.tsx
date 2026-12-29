@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { useUserRole } from "@/frontend/context/RoleContext";
 import { LanguageSwitcher } from "@/frontend/components/ui/LanguageSwitcher";
+import { TelegramJoinButton } from "@/frontend/components/ui/TelegramJoinButton";
 import { useI18n, type TranslationKey } from "@/i18n";
 
 const DESKTOP_NAV_LINKS: { href: string; labelKey: TranslationKey }[] = [
@@ -288,7 +289,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </button>
             <span
-              className="hidden sm:inline-flex rounded bg-white/15 px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.5px] text-white whitespace-nowrap"
+              className="hidden lg:inline-flex rounded bg-white/15 px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.5px] text-white whitespace-nowrap"
               aria-label={t("nav.currentRole", { role: roleLabel })}
             >
               {roleLabel}
@@ -315,7 +316,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Site-Wide Footer (Mobile + Tablet + Desktop) */}
       <footer className="border-t border-white/10 bg-bg-chrome pb-[calc(5.5rem+env(safe-area-inset-bottom))] text-text-on-chrome md:pb-8">
         <div className="mx-auto max-w-[1280px] space-y-6 px-4 py-8 md:px-6 xl:px-20">
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr]">
+          <div className="grid gap-8 sm:grid-cols-2 md:grid-cols-[1.5fr_1fr_1fr]">
             <div className="space-y-3">
               <p className="font-display text-base font-bold text-white">
                 {t("common.brandName")}
@@ -361,6 +362,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     </Link>
                   </li>
                 ))}
+                <li>
+                  <TelegramJoinButton variant="footer" className={DARK_FOCUS} />
+                </li>
               </ul>
             </nav>
           </div>

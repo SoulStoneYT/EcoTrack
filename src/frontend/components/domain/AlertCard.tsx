@@ -17,14 +17,17 @@ export function AlertCard({
   const { t, tTimeLabel } = useI18n();
   const isCritical = alert.severity === "critical";
   const Heading = headingAs;
+  const cleanModel = alert.mlAnomaly?.model
+    ? alert.mlAnomaly.model.replace(/\s*\(fallback guard\)/gi, "").trim()
+    : "";
 
   return (
     <article
       className={[
-        "rounded-lg border p-6 space-y-2",
+        "rounded-lg border border-border-default border-l-4 bg-bg-surface p-5 sm:p-6 space-y-2 shadow-sm",
         isCritical
-          ? "border-status-critical-fg bg-status-critical-bg"
-          : "border-status-warning-fg bg-status-warning-bg",
+          ? "border-l-status-critical-fg"
+          : "border-l-status-warning-fg",
       ].join(" ")}
     >
       {alert.mlAnomaly && (
@@ -33,23 +36,15 @@ export function AlertCard({
             isCritical ? "text-status-critical-fg" : "text-status-warning-fg"
           }`}
         >
-          {alert.mlAnomaly.model} · {alert.mlAnomaly.label}
+          {cleanModel} · {alert.mlAnomaly.label}
         </div>
       )}
-      <Heading
-        className={`text-sm font-medium ${
-          isCritical ? "text-status-critical-fg" : "text-status-warning-fg"
-        }`}
-      >
+      <Heading className="text-base font-semibold text-text-primary">
         {alert.title}
       </Heading>
-      <p className="text-sm text-text-primary leading-relaxed">{alert.body}</p>
+      <p className="text-sm text-text-secondary leading-relaxed">{alert.body}</p>
       {alert.mlAnomaly && (
-        <p
-          className={`font-mono text-xs font-medium ${
-            isCritical ? "text-status-critical-fg" : "text-status-warning-fg"
-          }`}
-        >
+        <p className="font-mono text-xs font-medium text-text-secondary">
           {t("cards.anomalyScore", {
             score: alert.mlAnomaly.score.toFixed(2),
             delta: alert.mlAnomaly.delta,

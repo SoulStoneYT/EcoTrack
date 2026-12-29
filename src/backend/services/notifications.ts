@@ -1,10 +1,62 @@
 import { createAdminClient } from "@/backend/supabase/admin";
+import {
+  broadcastTelegramAlert,
+  broadcastTelegramPlanApproval,
+  broadcastTelegramRecovery,
+} from "@/backend/services/telegram";
 
 /**
- * Follower notification dispatch powered by Supabase + Resend HTTP API.
+ * Follower & channel notification dispatch powered by Supabase + Resend + Telegram Bot API.
  * Checks BOTH per-lake `followed_water_bodies` settings AND global
  * `notification_preferences.email_enabled` / `digest_frequency`.
  */
+
+const DEFAULT_ALERT_COOLDOWN_MINUTES = 30;
+
+function getAlertCooldownMinutes(): number {
+  const raw = process.env.ALERT_NOTIFY_COOLDOWN_MINUTES?.trim();
+  if (!raw) return DEFAULT_ALERT_COOLDOWN_MINUTES;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return DEFAULT_ALERT_COOLDOWN_MINUTES;
+  }
+  return parsed;
+}
+
+/**
+ * Serverless-safe alert cooldown backed by `public.alerts`.
+ * Suppresses duplicate warning/critical notifications for the same water body within
+ * the cooldown window, except when severity escalates from warning -> critical.
+ */
+async function shouldDispatchAlertNotification(params: {
+  waterBodyId: string;
+  currentAlertId: string;
+  severity: "warning" | "critical";
+}): Promise<boolean> {
+  const cooldownMinutes = getAlertCooldownMinutes();
+  if (cooldownMinutes === 0) return true;
+
+  const supabase = createAdminClient();
+  const sinceIso = new Date(Date.now() - cooldownMinutes * 60 * 1000).toISOString();
+
+  const { data: recent, error } = await supabase
+    .from("alerts")
+    .select("severity")
+    .eq("water_body_id", params.waterBodyId)
+    .neq("id", params.currentAlertId)
+    .in("severity", ["warning", "critical"])
+    .gte("created_at", sinceIso)
+    .limit(20);
+
+  if (error || !recent || recent.length === 0) return true;
+
+  if (params.severity === "critical") {
+    const alreadySentCritical = recent.some((a) => a.severity === "critical");
+    return !alreadySentCritical;
+  }
+
+  return false;
+}
 
 async function sendResendEmail(params: {
   to: string;
@@ -115,18 +167,20 @@ async function resolveWaterBodyRecipients(
 export async function notifyFollowersOnPlanApproval(params: {
   waterBodyId: string;
   waterBodyName: string;
+  waterBodySlug?: string;
   planId: string;
   summary: string;
-}): Promise<{ notifiedCount: number; emailsSent: number }> {
+}): Promise<{ notifiedCount: number; emailsSent: number; telegramSent: boolean }> {
   const supabase = createAdminClient();
-  const { totalFollowers, emailRecipients } = await resolveWaterBodyRecipients(
-    params.waterBodyId,
-    "all"
-  );
-
-  if (totalFollowers === 0) {
-    return { notifiedCount: 0, emailsSent: 0 };
-  }
+  const [{ totalFollowers, emailRecipients }, tgResult] = await Promise.all([
+    resolveWaterBodyRecipients(params.waterBodyId, "all"),
+    broadcastTelegramPlanApproval({
+      waterBodyName: params.waterBodyName,
+      waterBodySlug: params.waterBodySlug,
+      planId: params.planId,
+      summary: params.summary,
+    }),
+  ]);
 
   let emailsSent = 0;
   for (const rec of emailRecipients.slice(0, 25)) {
@@ -144,34 +198,73 @@ export async function notifyFollowersOnPlanApproval(params: {
     if (ok) emailsSent += 1;
   }
 
-  await supabase.from("audit_events").insert({
-    event: `Notified ${totalFollowers} follower(s) (${emailsSent} email(s) sent)`,
-    target: params.planId,
-    actor: "Notification Dispatch",
-    severity: "info",
-  });
+  if (totalFollowers > 0 || tgResult.ok) {
+    await supabase.from("audit_events").insert({
+      event: `Notified ${totalFollowers} follower(s) (${emailsSent} email(s)${tgResult.ok ? ", Telegram posted" : ""})`,
+      target: params.planId,
+      actor: "Notification Dispatch",
+      severity: "info",
+    });
+  } else if (!tgResult.skipped && tgResult.error) {
+    await supabase.from("audit_events").insert({
+      event: `Telegram plan broadcast failed: ${tgResult.error}`,
+      target: params.planId,
+      actor: "Notification Dispatch",
+      severity: "warning",
+    });
+  }
 
-  return { notifiedCount: totalFollowers, emailsSent };
+  return { notifiedCount: totalFollowers, emailsSent, telegramSent: tgResult.ok };
 }
 
-/** Sends instant emails to followers opted into immediate alerts when ingestion creates a warning/critical alert. */
+/**
+ * Sends instant emails and a public Telegram channel alert when ingestion creates a
+ * warning/critical alert (guarded by a per-water-body cooldown window).
+ */
 export async function notifyFollowersOnAlert(params: {
   alertId: string;
   waterBodyId: string;
   waterBodyName: string;
+  waterBodySlug?: string;
   severity: "warning" | "critical";
   title: string;
   body: string;
-}): Promise<{ notifiedCount: number; emailsSent: number }> {
-  const supabase = createAdminClient();
-  const { totalFollowers, emailRecipients } = await resolveWaterBodyRecipients(
-    params.waterBodyId,
-    "instant"
-  );
+  wqi?: number;
+  breachedParameters?: string[];
+}): Promise<{
+  notifiedCount: number;
+  emailsSent: number;
+  telegramSent: boolean;
+  suppressedByCooldown?: boolean;
+}> {
+  const shouldSend = await shouldDispatchAlertNotification({
+    waterBodyId: params.waterBodyId,
+    currentAlertId: params.alertId,
+    severity: params.severity,
+  });
 
-  if (emailRecipients.length === 0) {
-    return { notifiedCount: totalFollowers, emailsSent: 0 };
+  if (!shouldSend) {
+    return {
+      notifiedCount: 0,
+      emailsSent: 0,
+      telegramSent: false,
+      suppressedByCooldown: true,
+    };
   }
+
+  const supabase = createAdminClient();
+  const [{ totalFollowers, emailRecipients }, tgResult] = await Promise.all([
+    resolveWaterBodyRecipients(params.waterBodyId, "instant"),
+    broadcastTelegramAlert({
+      waterBodyName: params.waterBodyName,
+      waterBodySlug: params.waterBodySlug,
+      severity: params.severity,
+      title: params.title,
+      body: params.body,
+      wqi: params.wqi,
+      breachedParameters: params.breachedParameters,
+    }),
+  ]);
 
   let emailsSent = 0;
   const tag = params.severity === "critical" ? "CRITICAL" : "WARNING";
@@ -192,16 +285,35 @@ export async function notifyFollowersOnAlert(params: {
     if (ok) emailsSent += 1;
   }
 
-  if (emailsSent > 0) {
+  if (emailsSent > 0 || tgResult.ok) {
     await supabase.from("audit_events").insert({
-      event: `Instant alert sent to ${emailsSent} follower email(s)`,
+      event: `Instant alert sent (${emailsSent} email(s)${tgResult.ok ? ", Telegram posted" : ""})`,
       target: params.alertId,
       actor: "Notification Dispatch",
       severity: params.severity,
     });
+  } else if (!tgResult.skipped && tgResult.error) {
+    await supabase.from("audit_events").insert({
+      event: `Telegram alert broadcast failed: ${tgResult.error}`,
+      target: params.alertId,
+      actor: "Notification Dispatch",
+      severity: "warning",
+    });
   }
 
-  return { notifiedCount: totalFollowers, emailsSent };
+  return { notifiedCount: totalFollowers, emailsSent, telegramSent: tgResult.ok };
+}
+
+/** Silently broadcasts a water-body recovery update to the public Telegram channel. */
+export async function notifyChannelOnRecovery(params: {
+  waterBodyName: string;
+  waterBodySlug?: string;
+  title: string;
+  body: string;
+  wqi?: number;
+}): Promise<{ telegramSent: boolean }> {
+  const tgResult = await broadcastTelegramRecovery(params);
+  return { telegramSent: tgResult.ok };
 }
 
 /** Sends a single 24-hour alert digest email to each subscriber with `digest_frequency = 'daily'`. */

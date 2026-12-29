@@ -87,7 +87,8 @@
     "notificationSettings": "Notification settings",
     "privacyCookies": "Privacy & cookies",
     "exploreAria": "Footer explore links",
-    "resourcesAria": "Footer resources and actions"
+    "resourcesAria": "Footer resources and actions",
+    "telegramAlerts": "Telegram alerts"
   },
   "enums": {
     "status": {
@@ -220,7 +221,9 @@
     "filterIot": "IoT sensor",
     "filterSat": "Sat only",
     "loadingList": "Loading monitored water bodies",
-    "waterExtentLine": "Water extent {extent} · {time}"
+    "waterExtentLine": "Water extent {extent} · {time}",
+    "viewDetails": "View details",
+    "showOnMap": "Show on map"
   },
   "directory": {
     "title": "Water Bodies Directory",
@@ -335,7 +338,8 @@
     "noMatching": "No active alerts matching this filter.",
     "recoveryTitle": "Sensor node esp32-powai-n02 reconnected",
     "recoveryDesc": "Yesterday, 18:10 · Powai Lake",
-    "recoveryBadge": "Recovery"
+    "recoveryBadge": "Recovery",
+    "joinTelegram": "Join Telegram"
   },
   "analytics": {
     "title": "Water Quality Analytics",
@@ -504,7 +508,10 @@
     "saveBtn": "Save preferences",
     "savedMsg": "Preferences saved to your account.",
     "errSave": "Failed to save preferences.",
-    "errNetwork": "Network error while saving preferences."
+    "errNetwork": "Network error while saving preferences.",
+    "telegramChannelTitle": "Public Telegram Alert Channel",
+    "telegramChannelDesc": "Get instant water-quality warnings, recovery updates, and approved remediation advisories in your Telegram app — no EcoTrack account required.",
+    "telegramChannelBtn": "Join @EcoTrackk on Telegram"
   },
   "followModal": {
     "follow": "Follow",
