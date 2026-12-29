@@ -6,7 +6,6 @@ import {
   AlertOctagon,
   AlertTriangle,
   CheckCircle2,
-  ChevronDown,
   ExternalLink,
   Info,
   Send,
@@ -527,53 +526,41 @@ export function AdminBroadcastsClient({
               <span className="text-sm font-medium text-text-primary">
                 Target channel
               </span>
-              <div className="relative">
-                <select
-                  value={target}
-                  onChange={(e) =>
-                    setTarget(e.target.value === "ops" ? "ops" : "public")
-                  }
-                  className={`${FIELD_BASE} h-[42px] appearance-none pl-3.5 pr-9`}
-                >
-                  <option value="public">
-                    Public ({publicChannelLabel ?? "default channel"})
-                  </option>
-                  <option value="ops" disabled={!opsConfigured}>
-                    Ops channel {opsConfigured ? "" : "(not configured)"}
-                  </option>
-                </select>
-                <ChevronDown
-                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary"
-                  aria-hidden
-                />
-              </div>
+              <select
+                value={target}
+                onChange={(e) =>
+                  setTarget(e.target.value === "ops" ? "ops" : "public")
+                }
+                className={`${FIELD_BASE} h-[42px] px-3.5`}
+              >
+                <option value="public">
+                  Public ({publicChannelLabel ?? "default channel"})
+                </option>
+                <option value="ops" disabled={!opsConfigured}>
+                  Ops channel {opsConfigured ? "" : "(not configured)"}
+                </option>
+              </select>
             </label>
 
             <label className="block space-y-1.5">
               <span className="text-sm font-medium text-text-primary">
                 Message type
               </span>
-              <div className="relative">
-                <select
-                  value={category}
-                  onChange={(e) => {
-                    const next = e.target.value as BroadcastCategory;
-                    setCategory(next);
-                    if (next === "recovery") setSilent(true);
-                  }}
-                  className={`${FIELD_BASE} h-[42px] appearance-none pl-3.5 pr-9`}
-                >
-                  {CATEGORY_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary"
-                  aria-hidden
-                />
-              </div>
+              <select
+                value={category}
+                onChange={(e) => {
+                  const next = e.target.value as BroadcastCategory;
+                  setCategory(next);
+                  if (next === "recovery") setSilent(true);
+                }}
+                className={`${FIELD_BASE} h-[42px] px-3.5`}
+              >
+                {CATEGORY_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
             </label>
           </div>
 
@@ -581,24 +568,18 @@ export function AdminBroadcastsClient({
             <span className="text-sm font-medium text-text-primary">
               Water body (optional)
             </span>
-            <div className="relative">
-              <select
-                value={waterBodyId}
-                onChange={(e) => setWaterBodyId(e.target.value)}
-                className={`${FIELD_BASE} h-[42px] appearance-none pl-3.5 pr-9`}
-              >
-                <option value="">General announcement (all water bodies)</option>
-                {waterBodies.map((wb) => (
-                  <option key={wb.id} value={wb.id}>
-                    {wb.name} ({wb.location})
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary"
-                aria-hidden
-              />
-            </div>
+            <select
+              value={waterBodyId}
+              onChange={(e) => setWaterBodyId(e.target.value)}
+              className={`${FIELD_BASE} h-[42px] px-3.5`}
+            >
+              <option value="">General announcement (all water bodies)</option>
+              {waterBodies.map((wb) => (
+                <option key={wb.id} value={wb.id}>
+                  {wb.name} ({wb.location})
+                </option>
+              ))}
+            </select>
           </label>
 
           <label className="block space-y-1.5">

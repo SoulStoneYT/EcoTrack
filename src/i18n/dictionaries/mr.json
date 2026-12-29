@@ -520,7 +520,7 @@
     "telegramOpenBotBtn": "Telegram मध्ये {bot} उघडा",
     "telegramRefreshBtn": "मी Start दाबले — रीफ्रेश करा",
     "telegramUnlinkBtn": "वेगळे करा",
-    "telegramNotConfigured": "या एन्व्हायर्नमेंटमध्ये वैयक्तिक बॉट लिंकिंग अद्याप सुरू नाही. तुम्ही वरील सार्वजनिक चॅनेलमध्ये सामील होऊ शकता.",
+    "telegramNotConfigured": "या एन्व्हायर्नमेंटमध्ये वैयक्तिक बॉट लिंकिंग अद्याप सुरू नाही. तुम्ही खालील सार्वजनिक चॅनेलमध्ये सामील होऊ शकता.",
     "telegramLinkReady": "वन-टाइम लिंक तयार आहे (10 मिनिटे वैध). Telegram मध्ये उघडून Start दाबा.",
     "telegramLinkedNotice": "Telegram बॉट यशस्वीरित्या जोडला गेला.",
     "telegramUnlinkedNotice": "Telegram बॉट वेगळा केला गेला.",

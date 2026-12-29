@@ -520,7 +520,7 @@
     "telegramOpenBotBtn": "Open {bot} in Telegram",
     "telegramRefreshBtn": "I tapped Start — refresh",
     "telegramUnlinkBtn": "Disconnect",
-    "telegramNotConfigured": "Personal bot linking isn't enabled yet on this environment. You can still join the public channel above.",
+    "telegramNotConfigured": "Personal bot linking isn't enabled yet on this environment. You can still join the public channel below.",
     "telegramLinkReady": "One-time link ready (valid for 10 min). Tap Open in Telegram and press Start.",
     "telegramLinkedNotice": "Telegram bot linked successfully.",
     "telegramUnlinkedNotice": "Telegram bot disconnected.",

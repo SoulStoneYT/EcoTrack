@@ -241,6 +241,18 @@
   color: var(--text-primary);
 }
 
+/* Ensure custom-chevron selects never render a duplicate native arrow across browsers */
+select.appearance-none {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background-image: none;
+}
+
+select.appearance-none::-ms-expand {
+  display: none;
+}
+
 /* Soften bright OpenStreetMap tiles in dark mode without affecting satellite imagery or markers */
 [data-theme="dark"] [data-map-layer="pins"] .leaflet-tile-pane,
 [data-theme="dark"] [data-map-layer="heatmap"] .leaflet-tile-pane {

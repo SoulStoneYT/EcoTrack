@@ -112,17 +112,28 @@ export function FollowModal({
         `/api/follows?waterBodyId=${encodeURIComponent(waterBodyId)}`,
         { method: "DELETE" }
       );
-      if (res.ok) {
-        setSaved(false);
-        setOpen(false);
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(err.error ?? t("followModal.errSave"));
+        return;
       }
+      setSaved(false);
+      setOpen(false);
+    } catch {
+      setError(t("followModal.errNetwork"));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setError(null);
+      }}
+    >
       <Dialog.Trigger asChild>
         <Button variant={saved ? "primary" : "secondary"}>
           {saved ? t("followModal.following") : (triggerLabel ?? t("followModal.follow"))}
@@ -144,7 +155,7 @@ export function FollowModal({
               <button
                 type="button"
                 aria-label={t("common.closeDialog")}
-                className="rounded-lg p-1.5 text-text-secondary hover:bg-bg-subtle hover:text-text-primary cursor-pointer"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-bg-subtle hover:text-text-primary cursor-pointer md:h-9 md:w-9"
               >
                 <X className="h-4 w-4" aria-hidden />
               </button>
@@ -191,6 +202,19 @@ export function FollowModal({
                       checked={telegramAlerts}
                       onCheckedChange={(v) => setTelegramAlerts(Boolean(v))}
                     />
+                    {telegramAlerts && (
+                      <p className="pl-7 text-xs text-text-secondary">
+                        Manage your bot link in{" "}
+                        <Link
+                          href="/settings/notifications"
+                          onClick={() => setOpen(false)}
+                          className="font-medium text-text-link underline underline-offset-2 hover:text-text-primary"
+                        >
+                          Notification settings
+                        </Link>
+                        .
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -224,6 +248,7 @@ export function FollowModal({
                       size="sm"
                       disabled={saving}
                       onClick={() => void handleUnfollow()}
+                      className="min-h-[44px] text-status-critical-fg md:min-h-[34px]"
                     >
                       {t("followModal.unfollow")}
                     </Button>
