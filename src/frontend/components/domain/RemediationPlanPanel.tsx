@@ -20,20 +20,23 @@ export function RemediationPlanPanel({
   generatedBy?: string;
 }) {
   const { t, tEnum } = useI18n();
-  const [actionStatus, setActionStatus] = React.useState<string | null>(
-    initialStatus && initialStatus !== "draft"
-      ? t("cards.planStatus", { status: initialStatus })
-      : null
-  );
+  const propKey = `${planId ?? ""}|${initialStatus ?? ""}`;
+  const [statusOverride, setStatusOverride] = React.useState<{
+    key: string;
+    message: string;
+  } | null>(null);
   const [busy, setBusy] = React.useState(false);
 
-  React.useEffect(() => {
-    setActionStatus(
-      initialStatus && initialStatus !== "draft"
+  const actionStatus =
+    statusOverride?.key === propKey
+      ? statusOverride.message
+      : initialStatus && initialStatus !== "draft"
         ? t("cards.planStatus", { status: initialStatus })
-        : null
-    );
-  }, [planId, initialStatus, t]);
+        : null;
+
+  const setActionStatus = (message: string | null) => {
+    setStatusOverride(message === null ? null : { key: propKey, message });
+  };
 
   const runAction = async (action: "approve" | "assign") => {
     if (!planId) {

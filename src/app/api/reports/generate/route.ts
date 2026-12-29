@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getAuthContext } from "@/backend/auth/session";
 import {
   buildLakePdfReport,
   normalizeReportRange,
@@ -7,6 +8,8 @@ import {
 /**
  * GET /api/reports/generate?slug=powai-lake&range=30d&ai=1
  * Generates and streams a standalone, branded PDF report for any monitored water body.
+ * Anonymous callers receive the verified deterministic summary; Gemini AI summaries
+ * (`ai=1`) require a signed-in session to protect API quota.
  */
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -19,7 +22,9 @@ export async function GET(req: Request) {
   }
 
   const range = normalizeReportRange(searchParams.get("range"));
-  const useAi = searchParams.get("ai") !== "0";
+  const wantsAi = searchParams.get("ai") !== "0";
+  const auth = wantsAi ? await getAuthContext() : null;
+  const useAi = wantsAi && Boolean(auth);
 
   try {
     const result = await buildLakePdfReport(slug, range, { useAi });

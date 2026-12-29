@@ -183,27 +183,22 @@ export async function POST(req: Request) {
   const admin = createAdminClient();
 
   try {
-    // 1. /start <token> — one-time account linking
+    // 1. /start <token> — atomic one-time account linking
     if (command === "/start" && argText) {
       const tokenHash = hashTelegramLinkToken(argText);
       const privateDb = admin.schema("private");
 
       const { data: tokenRow } = await privateDb
         .from("telegram_link_tokens")
-        .select("token_hash, user_id, expires_at")
+        .delete()
         .eq("token_hash", tokenHash)
+        .select("token_hash, user_id, expires_at")
         .maybeSingle();
 
       if (
         !tokenRow ||
         new Date(tokenRow.expires_at).getTime() < Date.now()
       ) {
-        if (tokenRow) {
-          await privateDb
-            .from("telegram_link_tokens")
-            .delete()
-            .eq("token_hash", tokenHash);
-        }
         const link = settingsAnchor("English");
         await sendTelegramMessage({
           chatId,
@@ -214,34 +209,60 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: true });
       }
 
-      // Consume token immediately (one-time use)
-      await privateDb
-        .from("telegram_link_tokens")
-        .delete()
-        .eq("token_hash", tokenHash);
-
       // Ensure no other user owns this Telegram chat_id before binding
-      await admin
+      const { data: previousOwner } = await admin
         .from("notification_preferences")
-        .update({
-          telegram_chat_id: null,
-          telegram_username: null,
-          telegram_linked_at: null,
-        })
+        .select("user_id, telegram_username, telegram_linked_at")
         .eq("telegram_chat_id", chatId)
-        .neq("user_id", tokenRow.user_id);
+        .neq("user_id", tokenRow.user_id)
+        .maybeSingle();
 
-      await admin.from("notification_preferences").upsert(
-        {
-          user_id: tokenRow.user_id,
-          telegram_chat_id: chatId,
-          telegram_username: tgUsername,
-          telegram_linked_at: new Date().toISOString(),
-          telegram_enabled: true,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "user_id" }
-      );
+      if (previousOwner) {
+        await admin
+          .from("notification_preferences")
+          .update({
+            telegram_chat_id: null,
+            telegram_username: null,
+            telegram_linked_at: null,
+          })
+          .eq("user_id", previousOwner.user_id);
+      }
+
+      const { error: upsertErr } = await admin
+        .from("notification_preferences")
+        .upsert(
+          {
+            user_id: tokenRow.user_id,
+            telegram_chat_id: chatId,
+            telegram_username: tgUsername,
+            telegram_linked_at: new Date().toISOString(),
+            telegram_enabled: true,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "user_id" }
+        );
+
+      if (upsertErr) {
+        if (previousOwner) {
+          await admin
+            .from("notification_preferences")
+            .update({
+              telegram_chat_id: chatId,
+              telegram_username: previousOwner.telegram_username,
+              telegram_linked_at: previousOwner.telegram_linked_at,
+            })
+            .eq("user_id", previousOwner.user_id);
+        }
+        const link = settingsAnchor("English");
+        await sendTelegramMessage({
+          chatId,
+          html: [
+            "⚠️ Could not complete Telegram linking right now. Please try again from Notification Settings.",
+            ...(link ? ["", link] : []),
+          ].join("\n"),
+        });
+        return NextResponse.json({ ok: true });
+      }
 
       const { data: profile } = await admin
         .from("profiles")

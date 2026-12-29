@@ -273,13 +273,15 @@ export async function getWaterBodySeries(
 ): Promise<SeriesPoint[]> {
   const supabase = await createClient();
 
+  // Fetch newest readings first so capping never silently drops the latest data
+  const rowLimit = season && season !== "all" ? 2000 : 1000;
   let query = supabase
     .from("sensor_readings")
     .select("tds_ppm, turbidity_ntu, temp_c, recorded_at")
     .eq("water_body_id", waterBodyId)
     .eq("is_valid", true)
-    .order("recorded_at", { ascending: true })
-    .limit(500);
+    .order("recorded_at", { ascending: false })
+    .limit(rowLimit);
 
   if (fromIso) {
     const fromDate = new Date(fromIso);
@@ -304,10 +306,11 @@ export async function getWaterBodySeries(
   const { data: rawRows, error } = await query;
   if (error || !rawRows || rawRows.length === 0) return [];
 
+  const chronologicalRows = [...rawRows].reverse();
   const rows =
     season && season !== "all"
-      ? rawRows.filter((r) => matchesSeason(r.recorded_at, season))
-      : rawRows;
+      ? chronologicalRows.filter((r) => matchesSeason(r.recorded_at, season))
+      : chronologicalRows;
   if (rows.length === 0) return [];
 
   const targetBuckets = 20;

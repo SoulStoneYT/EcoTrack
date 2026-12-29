@@ -1,5 +1,19 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@/backend/supabase/server";
+
+/**
+ * Constant-time check for `Authorization: Bearer <CRON_SECRET>`.
+ */
+export function verifyCronSecret(authHeader: string | null): boolean {
+  const secret = process.env.CRON_SECRET?.trim();
+  if (!secret || !authHeader) return false;
+  const expected = `Bearer ${secret}`;
+  const a = Buffer.from(authHeader.trim(), "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
 
 export type UserRole = "Citizen" | "Technician" | "Admin";
 

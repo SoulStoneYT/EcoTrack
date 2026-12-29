@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAuthContext } from "@/backend/auth/session";
+import { getAuthContext, verifyCronSecret } from "@/backend/auth/session";
 import {
   syncSentinel2Scenes,
   type SatelliteZoomPreset,
@@ -20,9 +20,7 @@ const VALID_ZOOMS = new Set<SatelliteZoomPreset>([
  * Authorized via either `Authorization: Bearer <CRON_SECRET>` or an Admin session.
  */
 export async function POST(req: Request) {
-  const cronSecret = process.env.CRON_SECRET;
-  const authHeader = req.headers.get("authorization");
-  const isCron = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
+  const isCron = verifyCronSecret(req.headers.get("authorization"));
 
   let actorLabel = "GitHub Cron";
   if (!isCron) {

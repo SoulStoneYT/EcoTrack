@@ -49,11 +49,13 @@ export function ComparisonChartCard({
   const [range, setRange] = React.useState<Range>("7 d");
   const [seriesA, setSeriesA] = React.useState<SeriesPoint[]>([]);
   const [seriesB, setSeriesB] = React.useState<SeriesPoint[]>([]);
-  const [loading, setLoading] = React.useState(true);
+  const requestKey = `${lakeA.slug}|${lakeB.slug}|${range}|${season ?? ""}`;
+  const [loadedKey, setLoadedKey] = React.useState("");
+  const [fetchError, setFetchError] = React.useState(false);
+  const loading = loadedKey !== requestKey;
 
   React.useEffect(() => {
     let active = true;
-    setLoading(true);
     const seasonParam = season ? `&season=${encodeURIComponent(season)}` : "";
     Promise.all([
       fetch(
@@ -65,38 +67,81 @@ export function ComparisonChartCard({
     ])
       .then(([resA, resB]) => {
         if (!active) return;
+        setFetchError(false);
         setSeriesA((resA.series ?? []) as SeriesPoint[]);
         setSeriesB((resB.series ?? []) as SeriesPoint[]);
       })
+      .catch(() => {
+        if (!active) return;
+        setFetchError(true);
+        setSeriesA([]);
+        setSeriesB([]);
+      })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) setLoadedKey(requestKey);
       });
     return () => {
       active = false;
     };
-  }, [lakeA.slug, lakeB.slug, range, season]);
+  }, [lakeA.slug, lakeB.slug, range, season, requestKey]);
 
   const cfg = PARAM_CONFIG[param];
   const merged = React.useMemo(() => {
-    const maxLen = Math.max(seriesA.length, seriesB.length);
-    const rows = [];
-    for (let i = 0; i < maxLen; i += 1) {
-      const ptA = seriesA[i];
-      const ptB = seriesB[i];
-      const refIso = ptA?.recordedAt ?? ptB?.recordedAt ?? "";
-      const date = new Date(refIso);
-      const label = Number.isNaN(date.getTime())
-        ? `#${i + 1}`
-        : range === "24 h"
-          ? new Intl.DateTimeFormat(intlLocale, { hour: "2-digit", minute: "2-digit", hour12: false, numberingSystem: "latn" }).format(date)
-          : new Intl.DateTimeFormat(intlLocale, { day: "numeric", month: "short", numberingSystem: "latn" }).format(date);
-      rows.push({
-        label,
-        a: ptA ? Number(ptA[cfg.key].toFixed(1)) : null,
-        b: ptB ? Number(ptB[cfg.key].toFixed(1)) : null,
-      });
+    // Group by timestamp bucket (1-minute resolution) and sort chronologically
+    // so two lakes with different lengths/timestamps never jump backward in time.
+    const byTime = new Map<
+      number,
+      { ts: number; a: number | null; b: number | null }
+    >();
+
+    for (const pt of seriesA) {
+      const ts = Date.parse(pt.recordedAt);
+      if (Number.isNaN(ts)) continue;
+      const bucket = Math.floor(ts / 60_000) * 60_000;
+      const existing = byTime.get(bucket) ?? { ts: bucket, a: null, b: null };
+      existing.a = Number(pt[cfg.key].toFixed(1));
+      byTime.set(bucket, existing);
     }
-    return rows;
+
+    for (const pt of seriesB) {
+      const ts = Date.parse(pt.recordedAt);
+      if (Number.isNaN(ts)) continue;
+      const bucket = Math.floor(ts / 60_000) * 60_000;
+      const existing = byTime.get(bucket) ?? { ts: bucket, a: null, b: null };
+      existing.b = Number(pt[cfg.key].toFixed(1));
+      byTime.set(bucket, existing);
+    }
+
+    const sorted = Array.from(byTime.values()).sort((x, y) => x.ts - y.ts);
+    const timeFmt = new Intl.DateTimeFormat(intlLocale, {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      numberingSystem: "latn",
+    });
+    const dayFmt = new Intl.DateTimeFormat(intlLocale, {
+      day: "numeric",
+      month: "short",
+      numberingSystem: "latn",
+    });
+    const fullFmt = new Intl.DateTimeFormat(intlLocale, {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      numberingSystem: "latn",
+    });
+
+    return sorted.map((row) => {
+      const date = new Date(row.ts);
+      return {
+        label: range === "24 h" ? timeFmt.format(date) : dayFmt.format(date),
+        fullLabel: fullFmt.format(date),
+        a: row.a,
+        b: row.b,
+      };
+    });
   }, [seriesA, seriesB, cfg.key, range, intlLocale]);
 
   const isInitialLoading = loading && seriesA.length === 0 && seriesB.length === 0;
@@ -127,6 +172,12 @@ export function ComparisonChartCard({
 
       {isInitialLoading ? (
         <ChartPlotSkeleton heightClass="h-80" />
+      ) : merged.length === 0 ? (
+        <div className="flex h-80 w-full items-center justify-center rounded-md border border-dashed border-border-default bg-bg-page px-4 text-center text-sm text-text-secondary">
+          {fetchError
+            ? "Could not load comparison readings right now. Try switching the time range."
+            : `No readings available for ${lakeA.name} or ${lakeB.name} in the selected ${range} window.`}
+        </div>
       ) : (
         <RefetchOverlay active={isRefetching} label={t("charts.updating")} className="h-80 w-full min-w-0">
           <div className="h-80 w-full min-w-0">
@@ -160,7 +211,11 @@ export function ComparisonChartCard({
                 borderRadius: "8px",
                 fontSize: "12px",
               }}
-              formatter={(value) => [`${value ?? "—"} ${cfg.unit}`, ""]}
+              labelFormatter={(_label, payload) => {
+                const full = payload?.[0]?.payload?.fullLabel as string | undefined;
+                return full ?? String(_label ?? "");
+              }}
+              formatter={(value, name) => [`${value ?? "—"} ${cfg.unit}`, name]}
             />
             <Legend
               wrapperStyle={{ fontSize: "12px", color: "var(--text-primary)" }}

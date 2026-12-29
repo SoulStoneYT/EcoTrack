@@ -48,6 +48,7 @@ export async function getReportBySlug(slug: string): Promise<ReportDetail | null
       "id, slug, water_body_id, period_label, title, summary, content_md, verified_by_system, published_at"
     )
     .eq("slug", slug)
+    .eq("review_status", "published")
     .single();
 
   if (error || !row) return null;

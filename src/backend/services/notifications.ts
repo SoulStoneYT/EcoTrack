@@ -27,9 +27,10 @@ function getAlertCooldownMinutes(): number {
 }
 
 /**
- * Serverless-safe alert cooldown backed by `public.alerts`.
- * Suppresses duplicate warning/critical notifications for the same water body within
- * the cooldown window, except when severity escalates from warning -> critical.
+ * Serverless-safe, atomic alert cooldown backed by `public.claim_alert_notification`.
+ * Serializes concurrent breach alerts per water body via a Postgres advisory lock
+ * so two simultaneous spikes can never mutually suppress notifications.
+ * Falls back to checking `notified_at` if the RPC hasn't been migrated yet.
  */
 async function shouldDispatchAlertNotification(params: {
   waterBodyId: string;
@@ -40,8 +41,22 @@ async function shouldDispatchAlertNotification(params: {
   if (cooldownMinutes === 0) return true;
 
   const supabase = createAdminClient();
-  const sinceIso = new Date(Date.now() - cooldownMinutes * 60 * 1000).toISOString();
+  const { data: claimed, error: rpcError } = await supabase.rpc(
+    "claim_alert_notification",
+    {
+      p_alert_id: params.currentAlertId,
+      p_water_body_id: params.waterBodyId,
+      p_severity: params.severity,
+      p_cooldown_minutes: cooldownMinutes,
+    }
+  );
 
+  if (!rpcError && typeof claimed === "boolean") {
+    return claimed;
+  }
+
+  // Fallback for pre-migration environments: compare only against already-notified alerts
+  const sinceIso = new Date(Date.now() - cooldownMinutes * 60 * 1000).toISOString();
   const { data: recent, error } = await supabase
     .from("alerts")
     .select("severity")
@@ -49,6 +64,7 @@ async function shouldDispatchAlertNotification(params: {
     .neq("id", params.currentAlertId)
     .in("severity", ["warning", "critical"])
     .gte("created_at", sinceIso)
+    .order("created_at", { ascending: true })
     .limit(20);
 
   if (error || !recent || recent.length === 0) return true;

@@ -124,14 +124,24 @@ export function ChartCard({
   const [customFrom, setCustomFrom] = React.useState("");
   const [customTo, setCustomTo] = React.useState("");
   const [liveSeries, setLiveSeries] = React.useState<SeriesPoint[] | null>(null);
-  const [loading, setLoading] = React.useState(Boolean(waterBodySlug));
+  const fetchKey = waterBodySlug
+    ? `${waterBodySlug}|${range}|${customFrom}|${customTo}`
+    : "";
+  const [loadedKey, setLoadedKey] = React.useState(waterBodySlug ? "" : fetchKey);
   const [hasLoadedOnce, setHasLoadedOnce] = React.useState(!waterBodySlug);
   const [pinnedPoint, setPinnedPoint] = React.useState<ChartRow | null>(null);
+  const liveBufferRef = React.useRef<SeriesPoint[]>([]);
 
   const gradientId = React.useId().replace(/:/g, "");
   const meta = PARAM_META[param];
 
-  const [liveConnected, setLiveConnected] = React.useState(false);
+  const [liveConnectedRaw, setLiveConnectedRaw] = React.useState(false);
+  const liveConnected = Boolean(waterBodySlug) && range === "Live" && liveConnectedRaw;
+
+  const loading =
+    Boolean(waterBodySlug) &&
+    !(range === "Custom" && !customFrom && !customTo) &&
+    loadedKey !== fetchKey;
 
   // Fetch historical series (or pre-seed last 24h when switching into Live mode)
   React.useEffect(() => {
@@ -139,7 +149,6 @@ export function ChartCard({
     if (range === "Custom" && !customFrom && !customTo) return;
 
     let active = true;
-    setLoading(true);
     const queryRange = range === "Live" ? "24 h" : range;
     const params = new URLSearchParams({ range: queryRange });
     if (range === "Custom" && customFrom) params.set("from", customFrom);
@@ -148,19 +157,27 @@ export function ChartCard({
     fetch(`/api/water-bodies/${encodeURIComponent(waterBodySlug)}?${params.toString()}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { series?: SeriesPoint[] } | null) => {
-        if (active && Array.isArray(data?.series)) {
-          setLiveSeries(
-            range === "Live" ? data.series.slice(-15) : data.series
-          );
-          setPinnedPoint(null);
+        if (!active || !Array.isArray(data?.series)) return;
+        if (range === "Live") {
+          const seed = data.series.slice(-15);
+          const mergedMap = new Map<string, SeriesPoint>();
+          for (const pt of seed) mergedMap.set(pt.recordedAt, pt);
+          for (const pt of liveBufferRef.current) mergedMap.set(pt.recordedAt, pt);
+          const merged = Array.from(mergedMap.values())
+            .sort((a, b) => Date.parse(a.recordedAt) - Date.parse(b.recordedAt))
+            .slice(-60);
+          setLiveSeries(merged);
+        } else {
+          setLiveSeries(data.series);
         }
+        setPinnedPoint(null);
       })
       .catch(() => {
-        if (active) setLiveSeries(null);
+        if (active && range !== "Live") setLiveSeries(null);
       })
       .finally(() => {
         if (active) {
-          setLoading(false);
+          setLoadedKey(fetchKey);
           setHasLoadedOnce(true);
         }
       });
@@ -168,15 +185,16 @@ export function ChartCard({
     return () => {
       active = false;
     };
-  }, [waterBodySlug, range, customFrom, customTo]);
+  }, [waterBodySlug, range, customFrom, customTo, fetchKey]);
 
   // Subscribe to Supabase Realtime Broadcast when Live (1s) mode is active
   React.useEffect(() => {
     if (!waterBodySlug || range !== "Live") {
-      setLiveConnected(false);
+      liveBufferRef.current = [];
       return;
     }
 
+    liveBufferRef.current = [];
     const supabase = createClient();
     const channel = supabase
       .channel(`live-telemetry:${waterBodySlug}`)
@@ -199,15 +217,15 @@ export function ChartCard({
             turbidity: Number(p.turbidity ?? 0),
             temperature: Number(p.temperature ?? 0),
           };
+          liveBufferRef.current = [...liveBufferRef.current, nextPt].slice(-60);
           setLiveSeries((prev) => [...(prev ?? []), nextPt].slice(-60));
         }
       )
       .subscribe((status) => {
-        setLiveConnected(status === "SUBSCRIBED");
+        setLiveConnectedRaw(status === "SUBSCRIBED");
       });
 
     return () => {
-      setLiveConnected(false);
       void supabase.removeChannel(channel);
     };
   }, [waterBodySlug, range]);

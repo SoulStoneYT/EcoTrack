@@ -38,8 +38,7 @@ export default function TechnicianPage() {
   const [savingLog, setSavingLog] = React.useState(false);
   const busy = pinging || savingLog;
 
-  const loadNodes = React.useCallback(async () => {
-    setNodesLoading(true);
+  const fetchNodes = React.useCallback(async () => {
     try {
       const res = await fetch("/api/nodes");
       if (!res.ok) return;
@@ -47,8 +46,8 @@ export default function TechnicianPage() {
       const list = data.items ?? [];
       setNodes(list);
       if (list[0]) {
-        setGpsLat(String(list[0].coordinates.lat));
-        setGpsLng(String(list[0].coordinates.lng));
+        setGpsLat((prev) => prev || String(list[0].coordinates.lat));
+        setGpsLng((prev) => prev || String(list[0].coordinates.lng));
       }
     } catch {
       // ignore
@@ -57,19 +56,37 @@ export default function TechnicianPage() {
     }
   }, []);
 
-  React.useEffect(() => {
-    void loadNodes();
-  }, [loadNodes]);
+  const loadNodes = React.useCallback(async () => {
+    setNodesLoading(true);
+    await fetchNodes();
+  }, [fetchNodes]);
 
-  const node =
+  React.useEffect(() => {
+    let active = true;
+    fetch("/api/nodes")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { items?: Esp32Node[] } | null) => {
+        if (!active || !data) return;
+        const list = data.items ?? [];
+        setNodes(list);
+        if (list[0]) {
+          setGpsLat(String(list[0].coordinates.lat));
+          setGpsLng(String(list[0].coordinates.lng));
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setNodesLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const matchedNode =
     nodes.find((n) => n.id.toLowerCase() === nodeIdInput.trim().toLowerCase()) ??
-    nodes[0];
-
-  React.useEffect(() => {
-    if (!node) return;
-    setGpsLat(String(node.coordinates.lat));
-    setGpsLng(String(node.coordinates.lng));
-  }, [node]);
+    null;
+  const node = matchedNode ?? nodes[0];
 
   const toggleCheck = (item: string) => {
     setSelectedChecks((prev) =>
@@ -166,7 +183,17 @@ export default function TechnicianPage() {
             id="tech-node-id"
             label="Node ID (QR or manual)"
             value={nodeIdInput}
-            onChange={(e) => setNodeIdInput(e.target.value)}
+            onChange={(e) => {
+              const nextVal = e.target.value;
+              setNodeIdInput(nextVal);
+              const exact = nodes.find(
+                (n) => n.id.toLowerCase() === nextVal.trim().toLowerCase()
+              );
+              if (exact) {
+                setGpsLat(String(exact.coordinates.lat));
+                setGpsLng(String(exact.coordinates.lng));
+              }
+            }}
             placeholder="esp32-powai-n02"
             list="tech-nodes-list"
           />
@@ -178,7 +205,16 @@ export default function TechnicianPage() {
           <Button
             variant="secondary"
             fullWidth
-            onClick={() => setNodeIdInput(nodes[0]?.id ?? "esp32-powai-n02")}
+            onClick={() => {
+              const target = nodes[0];
+              if (target) {
+                setNodeIdInput(target.id);
+                setGpsLat(String(target.coordinates.lat));
+                setGpsLng(String(target.coordinates.lng));
+              } else {
+                setNodeIdInput("esp32-powai-n02");
+              }
+            }}
           >
             Select active node
           </Button>

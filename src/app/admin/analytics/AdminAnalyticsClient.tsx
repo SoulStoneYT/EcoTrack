@@ -34,17 +34,16 @@ type SeriesMode = "views" | "visitors";
 
 export default function AdminUserAnalyticsPage() {
   const [summary, setSummary] = React.useState<SiteAnalyticsSummary | null>(null);
-  const [loading, setLoading] = React.useState(true);
   const [range, setRange] = React.useState<Range>("30 d");
+  const [loadedRange, setLoadedRange] = React.useState<Range | null>(null);
   const [seriesMode, setSeriesMode] = React.useState<SeriesMode>("views");
   const [pinnedPoint, setPinnedPoint] = React.useState<TrafficPoint | null>(null);
+  const loading = loadedRange !== range;
 
   const gradientId = React.useId().replace(/:/g, "");
 
   React.useEffect(() => {
     let active = true;
-    setLoading(true);
-    setPinnedPoint(null);
 
     fetch(`/api/analytics/summary?range=${encodeURIComponent(range)}`)
       .then((res) => {
@@ -58,7 +57,7 @@ export default function AdminUserAnalyticsPage() {
         if (active) setSummary(null);
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) setLoadedRange(range);
       });
 
     return () => {
@@ -84,11 +83,23 @@ export default function AdminUserAnalyticsPage() {
 
   const handleExportCsv = () => {
     if (!summary) return;
+    const csvCell = (val: string | number) => {
+      const s = String(val);
+      const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
     const csv = [
       "Route,Label,Views,UniqueVisitors,AvgTime,TopAction,Trend",
-      ...summary.topPages.map(
-        (p) =>
-          `"${p.route}","${p.label}",${p.views},${p.uniqueVisitors},"${p.avgTime}","${p.topAction}","${p.trendPct}"`
+      ...summary.topPages.map((p) =>
+        [
+          csvCell(p.route),
+          csvCell(p.label),
+          p.views,
+          p.uniqueVisitors,
+          csvCell(p.avgTime),
+          csvCell(p.topAction),
+          csvCell(p.trendPct),
+        ].join(",")
       ),
     ].join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -214,7 +225,10 @@ export default function AdminUserAnalyticsPage() {
                   <FilterChip
                     key={r}
                     active={range === r}
-                    onClick={() => setRange(r)}
+                    onClick={() => {
+                      setPinnedPoint(null);
+                      setRange(r);
+                    }}
                   >
                     {r}
                   </FilterChip>

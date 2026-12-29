@@ -53,38 +53,54 @@ export default function AdminQueuesPage() {
   const [busy, setBusy] = React.useState(false);
   const [generating, setGenerating] = React.useState(false);
 
+  const applyQueueData = React.useCallback((data: Record<string, unknown>) => {
+    const rows = (data.items ?? []) as UnifiedQueueItem[];
+    setItems(rows);
+    setFallbackChecks((data.complianceChecks ?? []) as ComplianceCheck[]);
+    setChecksByAlertId(
+      (data.checksByAlertId ?? {}) as Record<string, ComplianceCheck[]>
+    );
+    setFallbackSteps((data.remediationSteps ?? []) as RemediationStep[]);
+    setFallbackPlanId((data.remediationPlanId as string | null) ?? null);
+    setFallbackPlanStatus((data.remediationPlanStatus as string) ?? "draft");
+    setFallbackGeneratedBy(
+      (data.remediationGeneratedBy as string) ?? "Tier-2 AI · CPCB / WHO Mapped"
+    );
+    setPlansByAlertId(
+      (data.plansByAlertId ?? {}) as Record<string, RemediationPlanSummary>
+    );
+    if (rows[0]) {
+      setSelectedId((prev) => prev || rows[0].id);
+    }
+  }, []);
+
   const loadQueue = React.useCallback(async () => {
     setLoading(true);
     try {
       const res = await fetch("/api/admin/queues");
       if (!res.ok) return;
-      const data = await res.json();
-      const rows = (data.items ?? []) as UnifiedQueueItem[];
-      setItems(rows);
-      setFallbackChecks((data.complianceChecks ?? []) as ComplianceCheck[]);
-      setChecksByAlertId(
-        (data.checksByAlertId ?? {}) as Record<string, ComplianceCheck[]>
-      );
-      setFallbackSteps((data.remediationSteps ?? []) as RemediationStep[]);
-      setFallbackPlanId(data.remediationPlanId ?? null);
-      setFallbackPlanStatus(data.remediationPlanStatus ?? "draft");
-      setFallbackGeneratedBy(
-        data.remediationGeneratedBy ?? "Tier-2 AI · CPCB / WHO Mapped"
-      );
-      setPlansByAlertId(
-        (data.plansByAlertId ?? {}) as Record<string, RemediationPlanSummary>
-      );
-      if (rows[0]) {
-        setSelectedId((prev) => prev || rows[0].id);
-      }
+      const data = (await res.json()) as Record<string, unknown>;
+      applyQueueData(data);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [applyQueueData]);
 
   React.useEffect(() => {
-    void loadQueue();
-  }, [loadQueue]);
+    let active = true;
+    fetch("/api/admin/queues")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: Record<string, unknown> | null) => {
+        if (active && data) applyQueueData(data);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [applyQueueData]);
 
   const filtered = items.filter(
     (item) => filter === "All" || item.category === filter

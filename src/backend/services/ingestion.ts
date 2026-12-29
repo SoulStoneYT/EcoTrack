@@ -135,9 +135,10 @@ export async function processTelemetryBatch(
   signatureHeader: string | null
 ) {
   const supabase = createAdminClient();
+  const usingSharedSecret = Boolean(process.env.INGEST_SHARED_SECRET);
   const firstNodeId =
     packets[0] && typeof packets[0] === "object"
-      ? String((packets[0] as Record<string, unknown>).node_id ?? "")
+      ? String((packets[0] as Record<string, unknown>).node_id ?? "").trim()
       : "";
 
   const secret = firstNodeId ? await getDeviceSecret(firstNodeId) : null;
@@ -189,6 +190,20 @@ export async function processTelemetryBatch(
     }
 
     const pkt = check.normalized;
+    if (!usingSharedSecret && pkt.node_id !== firstNodeId) {
+      rejected += 1;
+      errors.push(
+        `Batch node_id mismatch: ${pkt.node_id} does not match signed node ${firstNodeId}.`
+      );
+      await supabase.from("ingestion_logs").insert({
+        node_id: pkt.node_id,
+        status: "rejected",
+        hmac_verified: false,
+        error_reason: "Per-device batch contained a mismatched node_id.",
+        payload: pkt,
+      });
+      continue;
+    }
     const { data: node } = await supabase
       .from("esp32_nodes")
       .select(
@@ -253,6 +268,18 @@ export async function processTelemetryBatch(
       continue;
     }
     lastPersistedByNode.set(node.id, nowMs);
+
+    // Fetch baseline history BEFORE inserting the current reading so an anomalous
+    // spike cannot contaminate its own Isolation Forest training window.
+    const { data: preInsertHistRows } = wb && compliance
+      ? await supabase
+          .from("sensor_readings")
+          .select("tds_ppm, turbidity_ntu, temp_c")
+          .eq("water_body_id", wb.id)
+          .eq("is_valid", true)
+          .order("recorded_at", { ascending: false })
+          .limit(60)
+      : { data: null };
 
     await supabase.from("sensor_readings").insert({
       node_id: node.id,
@@ -325,15 +352,7 @@ export async function processTelemetryBatch(
 
     // Stage 6 & 7: Tier-1 ML (WQI + Isolation Forest) + Deterministic CPCB/WHO + Tier-2 GenAI
     if (wb && compliance) {
-      const { data: histRows } = await supabase
-        .from("sensor_readings")
-        .select("tds_ppm, turbidity_ntu, temp_c")
-        .eq("water_body_id", wb.id)
-        .eq("is_valid", true)
-        .order("recorded_at", { ascending: false })
-        .limit(60);
-
-      const historyPoints = (histRows ?? []).map((r) => ({
+      const historyPoints = (preInsertHistRows ?? []).map((r) => ({
         tds_ppm: Number(r.tds_ppm),
         turbidity_ntu: Number(r.turbidity_ntu),
         temp_c: Number(r.temp_c),

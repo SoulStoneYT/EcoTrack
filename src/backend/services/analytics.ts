@@ -298,7 +298,7 @@ export async function getSiteAnalyticsSummary(
       tabletPct: total > 0 ? pct(tablet, total) : 0,
     },
     themeSplit: {
-      lightPct: total > 0 ? 100 - pct(dark, total) : 100,
+      lightPct: total > 0 ? 100 - pct(dark, total) : 0,
       darkPct: total > 0 ? pct(dark, total) : 0,
     },
     funnel: {

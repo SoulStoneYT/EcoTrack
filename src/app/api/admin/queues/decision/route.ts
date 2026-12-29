@@ -6,6 +6,8 @@ import {
   getAppBaseUrl,
 } from "@/backend/services/telegram";
 
+const VALID_DECISIONS = new Set(["approved", "flagged", "dismissed"]);
+
 /** POST /api/admin/queues/decision — Persists Approve / Flag / Dismiss decisions with audit logging. */
 export async function POST(req: Request) {
   const gate = await requireRole(["Admin"]);
@@ -23,6 +25,12 @@ export async function POST(req: Request) {
 
     if (!body.sourceType || !body.sourceId || !body.decision) {
       return NextResponse.json({ error: "Missing decision fields." }, { status: 400 });
+    }
+    if (!VALID_DECISIONS.has(body.decision)) {
+      return NextResponse.json(
+        { error: "Decision must be approved, flagged, or dismissed." },
+        { status: 400 }
+      );
     }
 
     const supabase = await createClient();
@@ -83,13 +91,20 @@ export async function POST(req: Request) {
         }
       }
     } else if (body.sourceType === "community") {
+      const communityId = Number(body.sourceId);
+      if (!Number.isSafeInteger(communityId) || communityId <= 0) {
+        return NextResponse.json(
+          { error: "Invalid community report ID." },
+          { status: 400 }
+        );
+      }
       const { data: commRow, error } = await supabase
         .from("community_reports")
         .update({
           status: body.decision,
           reviewed_by: gate.auth.userId,
         })
-        .eq("id", Number(body.sourceId))
+        .eq("id", communityId)
         .select("water_body_id, location_label")
         .maybeSingle();
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });

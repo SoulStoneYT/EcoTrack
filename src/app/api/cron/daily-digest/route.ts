@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAuthContext } from "@/backend/auth/session";
+import { getAuthContext, verifyCronSecret } from "@/backend/auth/session";
 import { sendDailyDigestEmails } from "@/backend/services/notifications";
 
 /**
@@ -8,9 +8,7 @@ import { sendDailyDigestEmails } from "@/backend/services/notifications";
  * Authorized via either `Authorization: Bearer <CRON_SECRET>` or an Admin session.
  */
 export async function POST(req: Request) {
-  const cronSecret = process.env.CRON_SECRET;
-  const authHeader = req.headers.get("authorization");
-  const isCron = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
+  const isCron = verifyCronSecret(req.headers.get("authorization"));
 
   let actorLabel = "Daily Digest Cron";
   if (!isCron) {

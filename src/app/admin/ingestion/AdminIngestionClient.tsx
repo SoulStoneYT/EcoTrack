@@ -78,17 +78,34 @@ export default function AdminIngestionPage() {
       const data = (await res.json()) as { items?: IngestionLogRow[] };
       const rows = data.items ?? [];
       setLogs(rows);
-      if (rows[0] && !selectedId) {
-        setSelectedId(rows[0].id);
+      if (rows[0]) {
+        setSelectedId((prev) => prev || rows[0].id);
       }
     } finally {
       setLoading(false);
     }
-  }, [selectedId]);
+  }, []);
 
   React.useEffect(() => {
-    void loadLogs();
-  }, [loadLogs]);
+    let active = true;
+    fetch("/api/admin/ingestion")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { items?: IngestionLogRow[] } | null) => {
+        if (!active || !data) return;
+        const rows = data.items ?? [];
+        setLogs(rows);
+        if (rows[0]) {
+          setSelectedId((prev) => prev || rows[0].id);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const sendDemoAction = React.useCallback(
     async (action: "normal" | "dumping" | "recover" | "bad-sig", silent = false) => {

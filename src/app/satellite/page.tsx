@@ -107,28 +107,43 @@ export default function SatellitePage() {
   const [zoomPreset, setZoomPreset] = React.useState<ZoomPreset>("wide");
   const [syncMsg, setSyncMsg] = React.useState<string | null>(null);
 
+  const applyPasses = React.useCallback((list: SatellitePassSummary[]) => {
+    setPasses(list);
+    if (list[0]) {
+      setPassDateIso((prev) =>
+        prev && list.some((p) => p.dateIso === prev) ? prev : list[0].dateIso
+      );
+      setSelectedWbId((prev) => prev || list[0].observations[0]?.waterBodyId || "");
+    }
+  }, []);
+
   const loadPasses = React.useCallback(async () => {
     setLoading(true);
     try {
       const res = await fetch("/api/satellite");
       if (!res.ok) return;
       const data = (await res.json()) as { passes?: SatellitePassSummary[] };
-      const list = data.passes ?? [];
-      setPasses(list);
-      if (list[0]) {
-        setPassDateIso((prev) =>
-          prev && list.some((p) => p.dateIso === prev) ? prev : list[0].dateIso
-        );
-        setSelectedWbId((prev) => prev || list[0].observations[0]?.waterBodyId || "");
-      }
+      applyPasses(data.passes ?? []);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [applyPasses]);
 
   React.useEffect(() => {
-    void loadPasses();
-  }, [loadPasses]);
+    let active = true;
+    fetch("/api/satellite")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { passes?: SatellitePassSummary[] } | null) => {
+        if (active && data) applyPasses(data.passes ?? []);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [applyPasses]);
 
   const activePass =
     passes.find((p) => p.dateIso === passDateIso) ?? passes[0];

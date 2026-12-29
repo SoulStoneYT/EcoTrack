@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { verifyCronSecret } from "@/backend/auth/session";
 import { runOfflineNodeMonitor } from "@/backend/services/ingestion";
 
 /**
@@ -7,10 +8,7 @@ import { runOfflineNodeMonitor } from "@/backend/services/ingestion";
  * Requires `Authorization: Bearer <CRON_SECRET>`.
  */
 export async function POST(req: Request) {
-  const secret = process.env.CRON_SECRET;
-  const authHeader = req.headers.get("authorization");
-
-  if (!secret || authHeader !== `Bearer ${secret}`) {
+  if (!verifyCronSecret(req.headers.get("authorization"))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

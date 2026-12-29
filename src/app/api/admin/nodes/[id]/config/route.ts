@@ -22,10 +22,19 @@ export async function PATCH(
       activeProbes?: { temperature?: boolean; tds?: boolean; turbidity?: boolean };
     };
 
-    const lat = Number(body.lat);
-    const lng = Number(body.lng);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-      return NextResponse.json({ error: "Valid lat and lng are required." }, { status: 400 });
+    const lat =
+      (typeof body.lat === "number" || (typeof body.lat === "string" && String(body.lat).trim() !== ""))
+        ? Number(body.lat)
+        : NaN;
+    const lng =
+      (typeof body.lng === "number" || (typeof body.lng === "string" && String(body.lng).trim() !== ""))
+        ? Number(body.lng)
+        : NaN;
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+      return NextResponse.json(
+        { error: "Valid lat (-90 to 90) and lng (-180 to 180) are required." },
+        { status: 400 }
+      );
     }
     if (!body.samplingInterval || !VALID_INTERVALS.has(body.samplingInterval)) {
       return NextResponse.json({ error: "Invalid samplingInterval." }, { status: 400 });
