@@ -141,7 +141,7 @@ export function FollowModal({
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] backdrop-blur-[1px]" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 rounded-xl bg-bg-surface p-6 md:p-8 shadow-lg border border-border-default">
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border-default bg-bg-surface p-6 shadow-lg md:p-7">
           <div className="flex items-start justify-between gap-4">
             <div>
               <Dialog.Title className="font-display text-2xl font-semibold text-text-primary">
@@ -181,12 +181,12 @@ export function FollowModal({
             </div>
           ) : (
             <>
-              <div className="mt-6 space-y-5">
-                <div className="space-y-3">
+              <div className="mt-5 space-y-4">
+                <div className="space-y-1">
                   <h3 className="font-display text-base font-medium text-text-primary">
                     {t("notifications.channels")}
                   </h3>
-                  <div className="flex flex-col gap-3">
+                  <div className="flex flex-col">
                     <Checkbox
                       label={t("notifications.emailAlerts")}
                       checked={emailAlerts}
@@ -203,7 +203,7 @@ export function FollowModal({
                       onCheckedChange={(v) => setTelegramAlerts(Boolean(v))}
                     />
                     {telegramAlerts && (
-                      <p className="pl-7 text-xs text-text-secondary">
+                      <p className="-mt-1.5 pl-[38px] text-xs text-text-secondary">
                         Manage your bot link in{" "}
                         <Link
                           href="/settings/notifications"
@@ -218,7 +218,7 @@ export function FollowModal({
                   </div>
                 </div>
 
-                <div className="space-y-3">
+                <div className="space-y-1 border-t border-border-default pt-4">
                   <h3 className="font-display text-base font-medium text-text-primary">
                     {t("notifications.digestFrequency")}
                   </h3>
@@ -226,7 +226,7 @@ export function FollowModal({
                     value={digest}
                     onValueChange={(v) => setDigest(v === "daily" ? "daily" : "instant")}
                     aria-label={t("notifications.digestFrequency")}
-                    className="flex flex-col gap-3"
+                    className="flex flex-col"
                   >
                     <RadioItem value="instant" label={t("notifications.instantAlerts")} />
                     <RadioItem value="daily" label={t("notifications.dailyDigest")} />
@@ -240,7 +240,7 @@ export function FollowModal({
                 </p>
               )}
 
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border-default pt-4">
                 <div>
                   {saved && (
                     <Button

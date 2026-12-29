@@ -370,11 +370,11 @@ export default function NotificationSettingsPage() {
               onSubmit={handleSave}
               className="space-y-6 rounded-lg border border-border-default bg-bg-surface p-6"
             >
-              <div className="space-y-3">
+              <div className="space-y-1">
                 <h2 className="font-display text-lg font-semibold text-text-primary">
                   {t("notifications.channels")}
                 </h2>
-                <div className="flex flex-col gap-3">
+                <div className="flex flex-col">
                   <Checkbox
                     label={t("notifications.emailAlerts")}
                     checked={email}
@@ -393,7 +393,7 @@ export default function NotificationSettingsPage() {
                 </div>
               </div>
 
-              <div className="space-y-3 border-t border-border-default pt-5">
+              <div className="space-y-1 border-t border-border-default pt-5">
                 <h2 className="font-display text-lg font-semibold text-text-primary">
                   {t("notifications.digestFrequency")}
                 </h2>
@@ -403,7 +403,7 @@ export default function NotificationSettingsPage() {
                     setDigest(v === "daily" ? "daily" : "instant")
                   }
                   aria-label={t("notifications.digestFrequency")}
-                  className="flex flex-col gap-3"
+                  className="flex flex-col"
                 >
                   <RadioItem
                     value="instant"

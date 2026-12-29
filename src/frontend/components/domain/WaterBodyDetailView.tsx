@@ -73,7 +73,9 @@ export function WaterBodyDetailView({
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <StatusBadge status={wb.status} />
-              <WQIBadge score={wb.wqi} showLabel />
+              {wb.wqi > 0 && wb.status !== "nodata" && (
+                <WQIBadge score={wb.wqi} showLabel />
+              )}
               <FreshnessChip freshness={wb.freshness} />
               <SourceTag>{wb.sourceType}</SourceTag>
               <DataModeBadge mode={wb.dataMode} />

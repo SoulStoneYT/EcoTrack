@@ -44,7 +44,7 @@ export function TelegramJoinButton({
         target="_blank"
         rel="noopener noreferrer"
         className={[
-          "inline-flex min-h-[44px] items-center gap-1.5 text-slate-200 hover:text-white hover:underline md:min-h-0 md:py-1",
+          "inline-flex min-h-[40px] items-center gap-1.5 py-1 text-slate-200 hover:text-white hover:underline md:min-h-0",
           className,
         ]
           .filter(Boolean)

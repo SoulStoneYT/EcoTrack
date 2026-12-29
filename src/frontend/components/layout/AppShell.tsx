@@ -273,7 +273,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </nav>
 
           <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2.5">
-            <div className="hidden sm:block">
+            <div className="hidden lg:block">
               <LanguageSwitcher variant="header" />
             </div>
             <button
@@ -316,15 +316,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Site-Wide Footer (Mobile + Tablet + Desktop) */}
       <footer className="border-t border-white/10 bg-bg-chrome pb-[calc(5.5rem+env(safe-area-inset-bottom))] text-text-on-chrome md:pb-8">
         <div className="mx-auto max-w-[1280px] space-y-6 px-4 py-8 md:px-6 xl:px-20">
-          <div className="grid gap-8 sm:grid-cols-2 md:grid-cols-[1.5fr_1fr_1fr]">
-            <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-[1.5fr_1fr_1fr] md:gap-8">
+            <div className="col-span-2 space-y-3 md:col-span-1">
               <p className="font-display text-base font-bold text-white">
                 {t("common.brandName")}
               </p>
               <p className="max-w-sm text-xs leading-relaxed text-slate-300">
                 {t("footer.description")}
               </p>
-              <div className="pt-1 sm:hidden">
+              <div className="pt-1 lg:hidden">
                 <LanguageSwitcher variant="header" />
               </div>
             </div>
@@ -333,12 +333,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <h2 className="text-xs font-semibold uppercase tracking-[0.5px] text-slate-300">
                 {t("footer.exploreHeading")}
               </h2>
-              <ul className="space-y-1 text-sm">
+              <ul className="space-y-0 text-sm md:space-y-1">
                 {FOOTER_EXPLORE_LINKS.map((link) => (
                   <li key={link.href}>
                     <Link
                       href={link.href}
-                      className={`inline-flex min-h-[44px] items-center text-slate-200 hover:text-white hover:underline md:min-h-0 md:py-1 ${DARK_FOCUS}`}
+                      className={`inline-flex min-h-[40px] items-center py-1 text-slate-200 hover:text-white hover:underline md:min-h-0 ${DARK_FOCUS}`}
                     >
                       {t(link.labelKey)}
                     </Link>
@@ -351,12 +351,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <h2 className="text-xs font-semibold uppercase tracking-[0.5px] text-slate-300">
                 {t("footer.resourcesHeading")}
               </h2>
-              <ul className="space-y-1 text-sm">
+              <ul className="space-y-0 text-sm md:space-y-1">
                 {FOOTER_RESOURCE_LINKS.map((link) => (
                   <li key={link.href}>
                     <Link
                       href={link.href}
-                      className={`inline-flex min-h-[44px] items-center text-slate-200 hover:text-white hover:underline md:min-h-0 md:py-1 ${DARK_FOCUS}`}
+                      className={`inline-flex min-h-[40px] items-center py-1 text-slate-200 hover:text-white hover:underline md:min-h-0 ${DARK_FOCUS}`}
                     >
                       {t(link.labelKey)}
                     </Link>
